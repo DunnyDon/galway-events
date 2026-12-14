@@ -12,8 +12,8 @@ from datetime import date, datetime, time, timedelta
 import requests
 from bs4 import BeautifulSoup
 
-from config import TZ
-from sources.web_events import _make_event
+from galway_events.config import TZ
+from galway_events.sources.web_events import _make_event
 
 HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; GalwayEventsBriefing/3.0)'}
 THT_SOURCE = 'Town Hall Theatre monthly listings'   # name kept: it is already a trusted local source

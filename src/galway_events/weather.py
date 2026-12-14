@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta
 import requests
 
-from config import WEATHER_LOCATIONS, FORECAST_DAYS, TZ
+from galway_events.config import WEATHER_LOCATIONS, FORECAST_DAYS, TZ
 
 API = 'https://api.open-meteo.com/v1/forecast'
 

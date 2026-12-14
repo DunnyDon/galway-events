@@ -9,10 +9,10 @@ import logging
 from datetime import date, datetime, timedelta
 from urllib.parse import urlparse
 
-from config import AI_API_KEY, AI_MAX_REQUEST_CHARS, AI_PROVIDER, AI_SPLIT_CALLS, MAX_AI_INPUT_CANDIDATES, TZ
-from sources.sport import SPORT_SOURCE
-from weather import next_weekend_dates
-from ai_providers import generate_json
+from galway_events.config import AI_API_KEY, AI_MAX_REQUEST_CHARS, AI_PROVIDER, AI_SPLIT_CALLS, MAX_AI_INPUT_CANDIDATES, TZ
+from galway_events.sources.sport import SPORT_SOURCE
+from galway_events.weather import next_weekend_dates
+from galway_events.ai_providers import generate_json
 
 PICK_SCHEMA = {
     'type': 'object',
@@ -469,7 +469,7 @@ def analyse(candidates, forecasts, opportunities, golf_results=None):
         return None
     dates = _week_dates()
     if AI_SPLIT_CALLS:
-        from ai_split import analyse_split
+        from galway_events.ai_split import analyse_split
         return analyse_split(candidates, forecasts, opportunities, golf_results, dates)
     ai_candidates = _select_ai_candidates(candidates, dates)
 

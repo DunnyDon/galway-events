@@ -11,10 +11,10 @@ import logging
 import time
 from collections import deque
 
-import config
-from ai_providers import generate_json
-import ai_editor
-import weather
+from galway_events import config
+from galway_events.ai_providers import generate_json
+from galway_events import ai_editor
+from galway_events import weather
 
 DAY_INSTRUCTIONS = """You are the editor of a personal Galway weekly planner. You are given the listed events
 for ONE calendar day. Pick the 0-4 most worthwhile for a local reader.

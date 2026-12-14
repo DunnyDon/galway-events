@@ -9,7 +9,9 @@ import re
 from datetime import date, timedelta
 from pathlib import Path
 
-IDEAS_FILE = Path(__file__).parent / 'indoor_ideas.json'
+from galway_events import config
+
+IDEAS_FILE = config.HOME / 'indoor_ideas.json'
 INDOOR_TERMS = ('theatre', 'black box', 'town hall', 'cinema', 'pálás', 'palas', 'museum', 'gallery', 'arts centre', 'church',
                 'cathedral', 'hotel', 'wine bar', 'crane bar', 'róisín dubh', 'roisin dubh', 'monroe', 'screeney', 'electric',
                 'club', 'hall', 'arena', 'library', 'pub', ' bar')

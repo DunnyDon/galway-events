@@ -9,7 +9,7 @@ never described as having availability.
 from datetime import datetime
 import logging
 
-from config import TZ
+from galway_events.config import TZ
 
 # Public visitor booking portals, verified from the clubs' own websites. "modern" portals
 # are read through Playwright; "manual" clubs only get a booking link.
@@ -26,7 +26,7 @@ COURSES = [
 
 
 def _weekend_dates():
-    from weather import next_weekend_dates
+    from galway_events.weather import next_weekend_dates
     return sorted(next_weekend_dates())
 
 
@@ -147,7 +147,7 @@ def _check_course(course, target_date, teesheets):
 
 def search_weekend_golf(forecasts):
     """Read every club's tee sheet for the briefing weekend, then attach weather scores."""
-    from weather import score_day
+    from galway_events.weather import score_day
 
     dates = _weekend_dates()
     forecast_by_location = {f.get("location"): f for f in forecasts}

@@ -15,8 +15,8 @@ import time as _time
 import requests
 from bs4 import BeautifulSoup
 
-from config import TZ
-from sources.rss import category_for, clean_html
+from galway_events.config import TZ
+from galway_events.sources.rss import category_for, clean_html
 
 # Sources are deliberately venue- and region-specific. Eventbrite's broad
 # Galway search page is excluded: it was returning German and online events

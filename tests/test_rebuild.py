@@ -11,25 +11,25 @@ try:
     import feedparser  # noqa: F401
 except ImportError:
     sys.modules['feedparser'] = types.SimpleNamespace(parse=lambda *a, **k: types.SimpleNamespace(entries=[]))
-if 'ai_providers' not in sys.modules:
-    sys.modules['ai_providers'] = types.SimpleNamespace(generate_json=lambda *a, **k: None)
+if 'galway_events.ai_providers' not in sys.modules:
+    sys.modules['galway_events.ai_providers'] = types.SimpleNamespace(generate_json=lambda *a, **k: None)
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'src'))
 
 from bs4 import BeautifulSoup
-import database
-from ai_editor import (
+from galway_events import database
+from galway_events.ai_editor import (
     _pool_candidates, _select_ai_candidates, _is_galway_announcement_lead, _is_national_ticket_lead,
     _is_national_event, _is_national_announcement_lead, _published_recently, validate_editorial, _week_dates, _event_day, _is_bad_event, _is_local_event, _source_grounded_pick,
 )
-from config import TZ
-from emailer import _golf_block, render_email
-from event_identity import canonicalize_events
-from golf import _check_course, _slots_from_teesheet
-from sources.ticketmaster import _event_record
-from sources.web_events import _clean_event_title, _occurrence_dates, _card_events
-from weather import next_weekend_dates, weekend_opportunities
+from galway_events.config import TZ
+from galway_events.emailer import _golf_block, render_email
+from galway_events.event_identity import canonicalize_events
+from galway_events.golf import _check_course, _slots_from_teesheet
+from galway_events.sources.ticketmaster import _event_record
+from galway_events.sources.web_events import _clean_event_title, _occurrence_dates, _card_events
+from galway_events.weather import next_weekend_dates, weekend_opportunities
 
 
 class RebuildTests(unittest.TestCase):
@@ -174,7 +174,7 @@ class RebuildTests(unittest.TestCase):
         self.assertIn('from €40.00 pp', block)
 
     def _weekend_for(self, today_iso):
-        import weather
+        from galway_events import weather
         real = weather.datetime
         class Fixed(real):
             @classmethod
@@ -360,8 +360,9 @@ class RebuildTests(unittest.TestCase):
             database.DB_PATH = original_path
 
     def test_run_defaults_to_preview_not_email(self):
-        import inspect, main
-        self.assertFalse(inspect.signature(main.run).parameters['send_message'].default)
+        import inspect
+        from galway_events import cli
+        self.assertFalse(inspect.signature(cli.run).parameters['send_message'].default)
 
     def test_realistic_galway_eventbrite_listing_is_not_blanket_rejected(self):
         event = {
@@ -424,7 +425,7 @@ class RebuildTests(unittest.TestCase):
         self.assertNotIn('€25', clean['summary'])
 
     def test_town_hall_theatre_listing_parser(self):
-        from sources.venues import parse_tht_listing, parse_tht_dates
+        from galway_events.sources.venues import parse_tht_listing, parse_tht_dates
         today = date(2026, 12, 1)
         self.assertEqual(parse_tht_dates('29th Dec - 10th Jan', today), (date(2026, 12, 29), date(2027, 1, 10)))
         markup = ('<ul><li><div><div class="genre MUSIC">MUSIC</div><div class="title"><a href="/4861/mary-coughlan">Mary Coughlan</a></div>'
@@ -437,7 +438,7 @@ class RebuildTests(unittest.TestCase):
         self.assertIn('Town Hall Theatre', events[0]['location'])
 
     def test_university_events_keep_public_talks_and_drop_club_training(self):
-        from sources.venues import parse_university
+        from galway_events.sources.venues import parse_university
         def item(title, source, kind, start='2026-12-04T13:30'):
             return {'eventDetailsID': 1, 'title': title, 'calendarSource': source, 'ownerTitle': 'History',
                     'start': start, 'className': f'bg-color-x {kind}   '}
@@ -448,7 +449,7 @@ class RebuildTests(unittest.TestCase):
         self.assertEqual([e['title'] for e in events], ['Public lecture on medieval Galway'])
 
     def test_advertiser_section_and_summary_parsers(self):
-        from sources.advertiser import parse_section, parse_article_summary, build_item
+        from galway_events.sources.advertiser import parse_section, parse_article_summary, build_item
         page = ('<a href="/galway/article/153593/christmas-back-the-west">Christmas back the west</a>'
                 '<a href="/galway/article/153401/film-premiere">Film premiere written by Tuam playwright</a>'
                 '<a href="/galway/article/153593/christmas-back-the-west">Christmas back the west</a><a href="/galway/news">News</a>')
@@ -465,12 +466,12 @@ if __name__ == '__main__':
 
 class FinalReleaseTests(unittest.TestCase):
     def test_taxonomy_title_and_archive_url_rejected(self):
-        from ai_editor import _is_bad_event
+        from galway_events.ai_editor import _is_bad_event
         self.assertTrue(_is_bad_event({'title': 'YOUTH EVENTS', 'url': 'https://thisisgalway.ie/events/youth-events/'}))
         self.assertTrue(_is_bad_event({'title': 'CHRISTMAS', 'url': 'https://thisisgalway.ie/events/christmas/'}))
 
     def test_national_jsonld_event_requires_explicit_date_and_event_url(self):
-        from sources.national_discovery import parse_jsonld_events
+        from galway_events.sources.national_discovery import parse_jsonld_events
         html = '''<script type="application/ld+json">{"@context":"https://schema.org","@type":"MusicEvent","name":"Dublin Test Concert","startDate":"2027-02-12T20:00:00+00:00","url":"https://tickets.example.ie/dublin-test","location":{"@type":"Place","name":"3Arena","address":{"@type":"PostalAddress","addressLocality":"Dublin","addressCountry":"Ireland"}}}</script>'''
         events = parse_jsonld_events(html, 'Test national source', 'https://example.ie/events')
         self.assertEqual(len(events), 1)
@@ -479,12 +480,12 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertIn('Dublin', events[0]['location'])
 
     def test_national_jsonld_does_not_invent_event_date(self):
-        from sources.national_discovery import parse_jsonld_events
+        from galway_events.sources.national_discovery import parse_jsonld_events
         html = '''<script type="application/ld+json">{"@type":"Event","name":"Undated event","url":"https://example.ie/event"}</script>'''
         self.assertEqual(parse_jsonld_events(html, 'Test', 'https://example.ie'), [])
 
     def test_national_announcement_is_separate_from_ticket_alert(self):
-        from ai_editor import _is_national_announcement_lead, _is_national_ticket_lead
+        from galway_events.ai_editor import _is_national_announcement_lead, _is_national_ticket_lead
         from datetime import datetime, timezone
         now = datetime.now(timezone.utc).isoformat()
         lead = {'source': 'Ireland announced concerts and tours', 'title': 'Irish band announces Dublin tour dates',
@@ -494,7 +495,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertFalse(_is_national_ticket_lead(lead))
 
     def test_golf_no_slots_still_shows_official_booking_links(self):
-        from emailer import _golf_block
+        from galway_events.emailer import _golf_block
         html = _golf_block({'courses_checked': 1, 'pages_checked': 1, 'results': [
             {'course': 'Athenry Golf Club', 'status': 'checked_no_verifiable_two_ball',
              'booking_url': 'https://visitors.brsgolf.com/athenry', 'slots': []}
@@ -510,7 +511,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertNotIn('20 degrees', html)
 
     def test_recurring_series_expands_to_the_right_weekday(self):
-        from sources.local_series import expand_series
+        from galway_events.sources.local_series import expand_series
         config = {'horizon_days': 14, 'series': [{
             'title': 'Wine night', 'weekday': 2, 'time': '19:30', 'venue': 'Sheridans, Galway',
             'description': 'Weekly tasting', 'url': 'https://example.ie/wine'}]}
@@ -519,7 +520,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertTrue(all(_is_local_event(e) for e in events))
 
     def test_fever_candlelight_page_becomes_a_dated_event(self):
-        from sources.local_series import parse_fever_plan
+        from galway_events.sources.local_series import parse_fever_plan
         ld = json.dumps({'@type': 'Event', 'name': 'Candlelight: Queen vs. ABBA', 'startDate': '2026-12-11T18:30:00+00:00',
                          'location': {'address': {'addressLocality': 'Galway'}}, 'offers': {'price': 30}})
         html = ('<meta name="description" content="Saint Nicholas\' Collegiate Church is hosting this concert">'
@@ -540,7 +541,7 @@ class FinalReleaseTests(unittest.TestCase):
 
 
     def test_st_nicholas_calendar_json_ld_becomes_dated_events(self):
-        from sources.local_series import parse_st_nicholas
+        from galway_events.sources.local_series import parse_st_nicholas
         ld = json.dumps([{'@type': 'Event', 'name': 'Candlelight Concert: Queen vs. ABBA', 'startDate': '2026-11-14T20:30:00+00:00',
                           'endDate': '2026-11-14T21:30:00+00:00', 'url': 'https://stnicholas.ie/event/q/'},
                          {'@type': 'Event', 'name': 'Coffee Concert with A &#038; B', 'startDate': '2026-11-07T11:00:00+00:00',
@@ -552,7 +553,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertTrue(all(_is_local_event(e) for e in events))
 
     def test_series_respects_until_date(self):
-        from sources.local_series import expand_series
+        from galway_events.sources.local_series import expand_series
         config = {'horizon_days': 60, 'series': [{'title': 'Celtic Tales', 'weekday': 3, 'time': '19:30', 'until': '2026-12-03',
                                                   'venue': 'The Crane Bar, Galway', 'url': 'https://example.ie/t'}]}
         days = [e['event_date'][:10] for e in expand_series(config, today=date(2026, 11, 13))]
@@ -575,7 +576,7 @@ class FinalReleaseTests(unittest.TestCase):
 
 
     def test_token_pacer_waits_for_the_rolling_window(self):
-        from ai_split import TokenPacer
+        from galway_events.ai_split import TokenPacer
         clock = {'t': 0.0}
         sleeps = []
         def fake_sleep(seconds):
@@ -590,7 +591,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertEqual(pacer.wait(0), 0)
 
     def test_split_mode_makes_one_call_per_busy_day_and_validates_picks(self):
-        import ai_split
+        from galway_events import ai_split
         dates = _week_dates()
         day0, day2 = dates[0], dates[2]
         def ev(fp, day, title):
@@ -625,7 +626,7 @@ class FinalReleaseTests(unittest.TestCase):
 
 
     def test_hoganstand_gaa_fixture_for_salthill_knocknacarra(self):
-        from sources.sport import parse_hoganstand
+        from galway_events.sources.sport import parse_hoganstand
         html = ('<h2>Fixtures</h2><p><strong>Saturday 14 November</strong></p>'
                 '<p>Connacht Club SFC semi-final<br /> Fulham Irish (London) v Castlebar Mitchels (Mayo), McGovern Park, Ruislip, 1pm</p>'
                 '<p><br /> <strong>Sunday 15 November</strong></p>'
@@ -641,7 +642,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertIn('Connacht Club SFC semi-final', event['description'])
 
     def test_irish_rugby_cards_handle_both_date_formats_and_skip_past(self):
-        from sources.sport import parse_irish_rugby
+        from galway_events.sources.sport import parse_irish_rugby
         def card(team_b, date_text, clock, venue):
             return ('<div class="m-fixture m-fixture--fixture"><span class="m-fixture__team-name">Ireland Men</span>'
                     f'<span class="m-fixture__team-name">{team_b}</span><span class="m-fixture__date">{date_text}</span>'
@@ -653,7 +654,7 @@ class FinalReleaseTests(unittest.TestCase):
                          [('Ireland Men vs Fiji', '2026-11-14T20:10'), ('Ireland Men vs South Africa', '2026-11-21T16:40')])
 
     def test_connacht_rugby_home_and_away_titles(self):
-        from sources.sport import parse_connacht_rugby
+        from galway_events.sources.sport import parse_connacht_rugby
         def card(cls, grounds, left, right, when, clock, place):
             return (f'<div class="fixture-container {cls}"><div class="fixture-column" title="{left}"></div>'
                     f'<div class="fixture-column" title="{right}"></div><p class="game-grounds">{grounds}</p>'
@@ -667,7 +668,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertTrue(all(e['url'].startswith('https://www.connachtrugby.ie/fixtures/x/') for e in events))
 
     def test_galway_united_skips_results_and_reads_upcoming_rows(self):
-        from sources.sport import parse_galway_united
+        from galway_events.sources.sport import parse_galway_united
         def row(home, mid, away, when):
             return (f'<div class="fixture__row"><div class="team__det"><div class="text-block-9">{home}</div></div>'
                     f'<div class="score__box"><div class="text-block-10">{mid}</div></div>'
@@ -677,8 +678,8 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertEqual([(e['title'], e['event_date'][:16]) for e in events], [('Galway United v Bohemian Fc', '2027-03-05T19:45')])
 
     def test_sport_section_lists_this_week_and_is_kept_out_of_the_ai_pool(self):
-        from emailer import _sport_block
-        from sources.sport import SPORT_SOURCE
+        from galway_events.emailer import _sport_block
+        from galway_events.sources.sport import SPORT_SOURCE
         now = datetime.now(TZ).isoformat()
         def fixture(fp, when, title):
             return {'fingerprint': fp, 'source': SPORT_SOURCE, 'title': title, 'event_date': when, 'venue': 'Pearse Stadium',
@@ -696,7 +697,7 @@ class FinalReleaseTests(unittest.TestCase):
 
 
     def test_sheridans_event_page_is_parsed_and_online_events_skipped(self):
-        from sources.local_series import parse_sheridans_event
+        from galway_events.sources.local_series import parse_sheridans_event
         page = ('HOME\nGalway Wine Bar - Wines from Austria\n€60,00\nper ticket\nOnly 14 seats remaining\nDate\nWed, 18 November 2026\n'
                 'Time\n7.30PM – 9.30PM\nLocation\nGalway Wine Bar\nAbout this Event\nWednesday 18th November 2026\nA tasting of Austrian wines.\n')
         event = parse_sheridans_event('Galway Wine Bar - Wines from Austria', page, 'https://sheridanscheesemongers.com/products/x', '2026-11-13T00:00:00+00:00')
@@ -709,7 +710,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertIsNone(parse_sheridans_event('Cheese & Wine Virtual Evening', online, 'u', ''))
 
     def test_cinema_now_playing_keeps_only_cards_with_a_runtime(self):
-        from sources.cinema import parse_now_playing
+        from galway_events.sources.cinema import parse_now_playing
         films = parse_now_playing([
             {'title': 'Ebenezer', 'href': '/movies/1-ebenezer/', 'text': 'Ebenezer 12A • 1 hr 56 min • Drama NEW'},
             {'title': 'Coming Soon Film', 'href': '/movies/2-x/', 'text': 'Coming Soon Film'},
@@ -720,8 +721,8 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertEqual(films[0]['url'], 'https://www.eyecinema.ie/movies/1-ebenezer/')
 
     def test_wet_day_gets_weather_and_a_film_idea_dry_day_does_not(self):
-        from emailer import _daily_planner
-        from weather import is_wet, describe_day
+        from galway_events.emailer import _daily_planner
+        from galway_events.weather import is_wet, describe_day
         wet = {'date': '2026-11-16', 'max': 9, 'min': 6, 'rain_probability': 85, 'rain_mm': 6, 'wind_kmh': 20, 'code': 63}
         dry = {'date': '2026-11-17', 'max': 12, 'min': 7, 'rain_probability': 10, 'rain_mm': 0, 'wind_kmh': 10, 'code': 1}
         self.assertTrue(is_wet(wet))
@@ -737,7 +738,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertNotIn('Wet day idea', _daily_planner(schedule, {}, {'2026-11-16': dry, '2026-11-17': dry}, films))
 
     def test_recurring_event_featured_recently_loses_its_default_place(self):
-        from ai_editor import series_key, featured_series_keys, _candidate_score, _top_up_daily
+        from galway_events.ai_editor import series_key, featured_series_keys, _candidate_score, _top_up_daily
         day = _week_dates()[2]
         weekly = {'fingerprint': 'w', 'title': 'Irish Dancing Galway', 'source': 'Local recurring events', 'recurrence': 'Weekly',
                   'location': 'Eyre Square, Galway', 'category': 'Music', 'url': 'https://example.ie/w',
@@ -771,7 +772,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertFalse(_is_galway_announcement_lead(dict(base, source='Ireland ticket on-sales', title='The 50 Plus Show returns to the Salthill Hotel')))
 
     def test_fallback_series_entry_only_used_when_the_live_source_failed(self):
-        from sources.local_series import expand_series
+        from galway_events.sources.local_series import expand_series
         config = {'horizon_days': 14, 'series': [{'title': 'Wine night', 'weekday': 2, 'time': '19:30', 'fallback_for': 'sheridans',
                                                   'venue': 'Sheridans, Galway', 'url': 'https://example.ie/w'}]}
         self.assertEqual(expand_series(config, today=date(2026, 11, 13)), [])
@@ -802,7 +803,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertIsNone(_event_record(placeholder, 'galway', '')['general_sale_date'])
 
     def test_ticket_alerts_group_a_tour_and_cover_recent_and_upcoming_sales(self):
-        from emailer import ticket_alert_groups, _ticket_alerts_block
+        from galway_events.emailer import ticket_alert_groups, _ticket_alerts_block
         now = datetime(2026, 11, 14, 12, 0, tzinfo=TZ)
         def show(fp, title, venue, when_show, public, **extra):
             return dict({'fingerprint': fp, 'source': 'Ticketmaster Galway', 'title': title, 'venue': venue, 'location': venue + ', Galway',
@@ -823,7 +824,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertIn('2 shows', _ticket_alerts_block([events[0], events[1]], now))
 
     def test_wet_day_ideas_vary_between_days_and_prefer_tv(self):
-        from ideas import choose_wet_day_idea, tv_for_day, upcoming_tv, is_indoor
+        from galway_events.ideas import choose_wet_day_idea, tv_for_day, upcoming_tv, is_indoor
         films = [{'title': f'Film {i}', 'url': f'https://x/{i}', 'rating': '12A', 'runtime': '1 hr', 'new': False} for i in range(6)]
         attractions = [{'name': 'Museum', 'url': 'https://m'}, {'name': 'Aquarium', 'url': 'https://a'}]
         indoor = [{'title': 'Gig', 'venue': 'Black Box Theatre', 'location': 'Galway'}]
@@ -843,7 +844,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertFalse(is_indoor({'title': 'Irish Dancing', 'location': 'Eyre Square, Galway'}))
 
     def test_planner_shows_tv_highlight_on_its_day_even_when_dry(self):
-        from emailer import _daily_planner, _tv_soon_block
+        from galway_events.emailer import _daily_planner, _tv_soon_block
         dry = {'date': '2026-12-04', 'max': 10, 'min': 5, 'rain_probability': 10, 'rain_mm': 0}
         ideas = {'tv': [{'title': 'The Late Late Toy Show', 'date': '2026-12-04', 'channel': 'RTÉ One', 'time': '21:35', 'url': 'https://www.rte.ie/'}]}
         html = _daily_planner([{'date': '2026-12-04', 'picks': []}], {}, {'2026-12-04': dry}, [], ideas)

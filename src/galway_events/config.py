@@ -1,9 +1,13 @@
+from pathlib import Path
 from zoneinfo import ZoneInfo
 import os
 from dotenv import load_dotenv
 
-BASE_DIR = __import__('pathlib').Path(__file__).parent
-load_dotenv(BASE_DIR / '.env')
+# Project root: where .env, data/, logs/, output/ and the editable JSON files live.
+# GALWAY_HOME overrides it; by default it is the directory the command runs in
+# (the cron line already does `cd` into the project first).
+HOME = Path(os.getenv('GALWAY_HOME') or Path.cwd()).resolve()
+load_dotenv(HOME / '.env')
 TZ = ZoneInfo('Europe/Dublin')
 
 SMTP_HOST = os.getenv('SMTP_HOST', 'smtp.gmail.com')

@@ -15,3 +15,5 @@ previews/
 # tooling
 graphify-out/
 nanolize-runs/
+logs/
+data/
