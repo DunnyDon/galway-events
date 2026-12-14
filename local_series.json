@@ -1,0 +1,26 @@
+{
+  "_comment": "Known recurring local events with no (or an unreliable) scrapeable listing. Each is expanded into dated occurrences for the next `horizon_days`. weekday: 0=Mon ... 6=Sun. `until` is the last date of a run. Entries with `fallback_for` are used only if that live source returns nothing. Edit freely; remove an entry if the series stops.",
+  "horizon_days": 21,
+  "series": [
+    {
+      "title": "Wine night at Sheridans Cheesemongers Wine Bar",
+      "weekday": 2,
+      "time": "19:30",
+      "venue": "Sheridans Cheesemongers Wine Bar, 14-16 Churchyard Street, Galway",
+      "category": "Food & drink",
+      "description": "Wednesday wine and cheese tasting at Sheridans Galway Wine Bar (live listings could not be read, so this is a standing reminder); the theme changes each week, so check the listing and book.",
+      "url": "https://sheridanscheesemongers.com/collections/events",
+      "fallback_for": "sheridans"
+    },
+    {
+      "title": "Celtic Tales storytelling night at The Crane Bar",
+      "weekday": 3,
+      "time": "19:30",
+      "until": "2026-12-31",
+      "venue": "The Crane Bar, 2 Sea Road, Galway",
+      "category": "Storytelling",
+      "description": "Rab Fulton's weekly Celtic Tales storytelling show in the candlelit upper room of The Crane Bar, with a traditional music session afterwards. Weekly shows run March to December.",
+      "url": "https://www.eventbrite.ie/o/celtic-tales-26767243225"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+# Galway Briefing
+
+A weekly email for Galway: a day-by-day planner for the coming Monday–Sunday week, new Galway announcements, notable Irish events, weekend weather and outdoor ideas, and verified weekend two-ball golf tee times.
+
+It runs on a Raspberry Pi (SQLite, Gmail SMTP) but works anywhere Python 3.13 does. An AI model only *selects and words* items from collected evidence; dates, venues, prices and links always come from the source records, and every item the model returns is validated against them.
+
+## Setup
+
+```bash
+uv sync                                   # or: python -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/playwright install --with-deps chromium   # golf and St Nicholas' need a headless browser
+cp .env.example .env                      # then fill in the values
+```
+
+Keep your real `.env` and `data/events.db` when upgrading; never replace them with the examples.
+
+`.env` essentials: Gmail SMTP settings (`SMTP_*`, `EMAIL_FROM`, `EMAIL_TO`), `TICKETMASTER_API_KEY` (free from developer.ticketmaster.com), and an AI provider (`AI_PROVIDER`, `AI_MODEL`, and the matching key). Everything else is optional and documented in `.env.example`.
+
+## Running
+
+```bash
+python main.py            # preview only: writes output/galway-briefing-preview.html, sends nothing
+python main.py --send     # sends the email
+python -m unittest discover -s tests   # tests
+```
+
+The briefing covers Monday–Sunday. Run on a Monday it covers that week; run any other day it previews the following week. A run takes about four minutes, mostly pacing between AI requests.
+
+Weekly cron on the Pi (the server timezone should be Europe/Dublin; check with `timedatectl`):
+
+```cron
+0 7 * * 1 cd /srv/server/appdata/galway-events && .venv/bin/python main.py --send >> logs/cron.log 2>&1
+```
+
+Progress and failures are logged to `logs/events.log`.
+
+## How it works
+
+| Stage | Code | Notes |
+|---|---|---|
+| Collect | `sources/` | Local calendars (This is Galway, Galway Tourism, Flirt FM, Marrow, Town Hall Theatre, Dangan House, Visit Galway), Eventbrite Ireland, Ticketmaster API, Google News RSS searches, local media (This is Galway, Galway Daily, and Galway Bay FM, Connacht Tribune and Galway Advertiser via site-restricted Google News), St Nicholas' Collegiate Church calendar, Sheridans Cheesemongers wine tastings, tracked-team sport fixtures, plus `local_series.json` |
+| Store | `database.py` | SQLite `data/events.db`, additive migrations, junk records quarantined not deleted |
+| Merge | `event_identity.py` | Collapses the same event seen on several sources |
+| Weather and golf | `weather.py`, `golf.py` | Both target the Saturday/Sunday of the briefing week |
+| Edit | `ai_editor.py`, `ai_split.py`, `ai_providers.py` | Candidate selection, AI picks, validation |
+| Render and send | `emailer.py`, `main.py` | HTML email, Gmail SMTP |
+
+### Recurring local events and repeat suggestions
+
+`local_series.json` lists known weekly events that have no scrapeable calendar (currently Celtic Tales storytelling at The Crane Bar, Thursdays 19:30, confirmed on its Eventbrite page). Each entry has a `weekday`, `time`, optional `until` date (the last date of a run; Celtic Tales runs March to December), venue, description and URL, and is expanded into dated occurrences. Entries with `fallback_for` are only used if that live source returns nothing (the Sheridans wine nights are read live from their events page, with real dates, themes and prices).
+
+Recurring events get no default boost and are **not suggested every week**: when you send a briefing, the recurring events it featured are remembered (table `briefing_history`; previews don't count), and for the next three weeks they are ranked down and flagged to the AI so they only appear if clearly better than the alternatives.
+
+St Nicholas' Collegiate Church is read from stnicholas.ie/events with Playwright (the site blocks plain HTTP clients); Fever's Galway Candlelight pages are the fallback.
+
+### Weather-linked planning
+
+Each day in the planner shows its Galway City forecast. The AI is told each day's weather so it favours plausibly indoor events on wet or windy days (it may not claim a venue is indoors unless the listing says so). A day is "wet" at 60% or more rain probability, or 3 mm or more, and gets one **Wet day idea**. The idea varies: live sport or a TV event that day, the day's own best indoor event, two films at Eye Cinema (linked to its showtimes), or an indoor attraction. The choice rotates by date, so consecutive days and weeks differ.
+
+`indoor_ideas.json` is yours to edit:
+
+- `tv`: shown on its `date` in any weather, and under "On TV soon" for three weeks beforehand. The **Late Late Toy Show** is there with `date: null` because RTÉ had not confirmed the 2026 date; set it (usually a Friday in late November or early December) and it will appear.
+- `attractions`: rotated as indoor ideas. Keep descriptions general; nothing is checked against opening hours.
+
+Tracked fixtures that name a broadcaster (for example "Live on TG4") also count as TV ideas. Pálás and Odeon block automated clients, and only Eye Cinema's now-playing list (not times) is read.
+
+### Tickets
+
+The Tickets section lists sales that opened in the last 7 days and sales opening in the next 21, from the sale dates in Ticketmaster's event records (a top-level `sales` field; the 1900-01-01 placeholder for "always on sale" is ignored). A tour or multi-night run is one row, and Galway venues come first. Ticketmaster is pulled in four date windows so far-future tours (for example next summer's stadium dates) are included.
+
+### Sport
+
+`sources/sport.py` reads fixtures for the teams the briefing follows and shows them in a dedicated **Sport** section from today to the end of the briefing week. They are structured records rather than AI picks, so a tracked fixture cannot be dropped.
+
+| Team | Source |
+|---|---|
+| Salthill-Knocknacarra and other Galway GAA (club and county) | HoganStand's fixtures page, filtered to Galway-tagged teams |
+| Connacht Rugby (men) | connachtrugby.ie/fixtures; the women's page is read too and is currently empty |
+| Ireland Rugby men and women | irishrugby.ie fixture lists (ids 91 and 106) |
+| Galway United | galwayunitedfc.ie/fixtures. The season has ended, so the layout of upcoming rows is unverified; results are skipped |
+
+To follow another team, add a parser or a filter in `sources/sport.py`.
+
+### Golf
+
+Most clubs use BRS's JavaScript visitor portal. `golf.py` opens each portal with Playwright, selects the day in the page's calendar and keeps the tee-sheet JSON the page itself requests. A time is shown only with at least two free places and a green fee for two. Galway Golf Club and Bearna have no readable tee sheet and get a booking link only. Nothing is ever booked or paid for, and availability must be rechecked on the club's site.
+
+### AI providers
+
+Set `AI_PROVIDER` to `groq` (default), `openrouter`, `openai`, `gemini`, `anthropic` or `openai_compatible`, plus `AI_MODEL` and the key. If no key is set, or every request fails, the email falls back to a Python-only selection.
+
+- **Split mode** (`AI_SPLIT_CALLS=1`, default): one small request per day with listings plus one overview request, paced under `AI_TPM_LIMIT`. This is what makes Groq's free 8,000 tokens-per-minute tier workable.
+- **Single request** (`AI_SPLIT_CALLS=0`): one prompt trimmed to `AI_MAX_REQUEST_CHARS`, with a smaller retry on HTTP 413. Use with a provider that has a large limit.
+
+## Known limits
+
+- The model is an editor, not a source of truth. Quiet days stay quiet rather than being padded.
+- Ticket alerts only cover sale dates published in Ticketmaster records; other sellers (for example Eventbrite or club websites) are not covered, and on-sale news from the press appears as announcement leads instead.
+- Fever and some calendars list only the next date of a run; Discover Ireland loads its events client-side and is not read.
+- The Connacht Tribune blocks automated clients, so only its headlines arrive (through Google News). News articles carry no event date, so they appear as announcements, not on a specific day.
+- Weather scores are planning aids, not safety advice. Check official mountain, marine and ferry information before travelling.

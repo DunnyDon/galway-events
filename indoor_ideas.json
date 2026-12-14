@@ -1,0 +1,22 @@
+{
+  "_comment": "Editable ideas used on wet days and for TV highlights. 'tv' entries show on their `date` (YYYY-MM-DD; entries with a null date are ignored until you set one) and in an 'On TV soon' note for three weeks beforehand. 'attractions' are rotated as indoor ideas; nothing here is checked against opening hours, so keep descriptions general.",
+  "tv": [
+    {
+      "title": "The Late Late Toy Show",
+      "date": "2026-12-04",
+      "channel": "RTÉ One",
+      "time": "21:35",
+      "note": "The annual family favourite, on RTÉ One this Friday night.",
+      "url": "https://www.rte.ie/"
+    }
+  ],
+  "attractions": [
+    {"name": "Galway City Museum", "note": "Galway's history, art and archaeology beside the Spanish Arch.", "url": "https://galwaycitymuseum.ie/"},
+    {"name": "National Aquarium of Ireland", "note": "Galway Atlantaquaria in Salthill, a good one for families.", "url": "https://nationalaquarium.ie/"},
+    {"name": "Leisureland Salthill", "note": "Swimming and indoor leisure on the prom.", "url": "https://www.leisureland.ie/"},
+    {"name": "Galway Arts Centre", "note": "Exhibitions and events on Dominick Street.", "url": "https://www.galwayartscentre.ie/"},
+    {"name": "Town Hall Theatre", "note": "Check the programme for theatre, music and film.", "url": "https://tht.ie/"},
+    {"name": "Galway Cathedral", "note": "A quiet indoor wander if the rain is staying put.", "url": "https://www.galwaycathedral.ie/"},
+    {"name": "Pálás Cinema", "note": "Independent and arthouse films in a Galway institution.", "url": "https://www.palas.ie/"}
+  ]
+}

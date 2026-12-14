@@ -1,0 +1,14 @@
+[project]
+name = "galway-events"
+version = "0.1.0"
+description = "Weekly Galway events, weather and golf briefing, sent by email"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "beautifulsoup4>=4.12.3",
+    "feedparser>=6.0.11",
+    "openai>=1.68.0",
+    "playwright>=1.49",
+    "python-dotenv>=1.0.1",
+    "requests>=2.32.0",
+]
