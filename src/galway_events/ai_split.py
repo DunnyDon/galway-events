@@ -13,7 +13,11 @@ from collections import deque
 
 from galway_events import config
 from galway_events.ai_providers import generate_json
-from galway_events import ai_editor
+from galway_events.editorial.classify import _candidate_score, _is_noise_title
+from galway_events.editorial.fallback import _top_up_daily
+from galway_events.editorial.payload import _candidate_payload, compact_weather_context
+from galway_events.editorial.pools import _pool_candidates
+from galway_events.editorial.validate import validate_editorial
 from galway_events import weather
 
 DAY_INSTRUCTIONS = """You are the editor of a personal Galway weekly planner. You are given the listed events
@@ -106,19 +110,19 @@ def _call(label, instructions, payload, max_output, pacer):
 
 def analyse_split(candidates, forecasts, opportunities, golf_results, dates, pacer=None):
     pacer = pacer or TokenPacer(config.AI_TPM_LIMIT)
-    pools = ai_editor._pool_candidates(candidates, dates)
+    pools = _pool_candidates(candidates, dates)
     calls_ok = 0
 
     forecast_days = weather.city_days(forecasts)
     daily = []
     for day in dates:
         key = day.isoformat()
-        listed = [e for e in sorted(pools['by_day'][key], key=ai_editor._candidate_score, reverse=True)
-                  if not ai_editor._is_noise_title(e)][:config.AI_DAY_CANDIDATES]
+        listed = [e for e in sorted(pools['by_day'][key], key=_candidate_score, reverse=True)
+                  if not _is_noise_title(e)][:config.AI_DAY_CANDIDATES]
         picks = []
         if listed:
             response = _call(f'day {key}', DAY_INSTRUCTIONS,
-                             {'date': key, 'weather': weather.describe_day(forecast_days.get(key)), 'candidates': ai_editor._candidate_payload(listed)}, 750, pacer)
+                             {'date': key, 'weather': weather.describe_day(forecast_days.get(key)), 'candidates': _candidate_payload(listed)}, 750, pacer)
             if response is not None:
                 calls_ok += 1
                 picks = [p for p in response.get('picks', []) if isinstance(p, dict)][:4]
@@ -129,8 +133,8 @@ def analyse_split(candidates, forecasts, opportunities, golf_results, dates, pac
     if overview_pool:
         payload = {
             'week': [d.isoformat() for d in dates],
-            'candidates': ai_editor._candidate_payload(overview_pool),
-            'compact_weekend_weather': ai_editor.compact_weather_context(forecasts),
+            'candidates': _candidate_payload(overview_pool),
+            'compact_weekend_weather': compact_weather_context(forecasts),
             'weekend_outdoor_opportunities': [
                 {'activity': i['activity'], 'location': i['location'], 'date': i['date'], 'score': i['score']}
                 for i in opportunities[:3]
@@ -153,4 +157,4 @@ def analyse_split(candidates, forecasts, opportunities, golf_results, dates, pac
         'national_ticket_alerts': overview.get('national_ticket_alerts') or [],
         'weekend_note': overview.get('weekend_note') or '',
     }
-    return ai_editor._top_up_daily(ai_editor.validate_editorial(result, candidates), candidates)
+    return _top_up_daily(validate_editorial(result, candidates), candidates)

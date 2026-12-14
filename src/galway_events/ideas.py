@@ -7,7 +7,6 @@ film at the cinema, or an indoor attraction from indoor_ideas.json.
 import json
 import re
 from datetime import date, timedelta
-from pathlib import Path
 
 from galway_events import config
 

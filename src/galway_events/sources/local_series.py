@@ -16,7 +16,6 @@ import re
 import time
 from html import unescape
 from datetime import datetime, timedelta
-from pathlib import Path
 
 import requests
 

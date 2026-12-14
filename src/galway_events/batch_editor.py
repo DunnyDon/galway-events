@@ -13,7 +13,8 @@ from urllib.parse import urlparse
 
 from galway_events import config
 from galway_events.ai_providers import generate_json
-from galway_events.ai_editor import _candidate_score, _event_day, _is_bad_event, _is_local_event
+from galway_events.editorial.classify import _candidate_score, _is_bad_event, _is_local_event
+from galway_events.editorial.dates import _event_day
 
 MAX_DAY_CANDIDATES = 5
 MAX_ANNOUNCEMENT_CANDIDATES = 7

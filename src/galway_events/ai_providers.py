@@ -21,7 +21,7 @@ OPENAI_COMPATIBLE_URLS = {
 def generate_json(instructions, input_text, max_output_tokens=4200):
     """Generate JSON using the configured provider.
 
-    Returns the raw JSON text. Schema validation remains in ai_editor.py so all
+    Returns the raw JSON text. Schema validation remains in editorial/validate.py so all
     providers pass through the same application-level validation.
     """
     provider = config.AI_PROVIDER
