@@ -20,8 +20,9 @@ from pathlib import Path
 
 import requests
 
-from config import TZ
-from sources.web_events import _make_event
+from galway_events import config
+from galway_events.config import TZ
+from galway_events.sources.web_events import _make_event
 
 ST_NICHOLAS_URL = 'https://stnicholas.ie/events/'
 ST_NICHOLAS_SOURCE = "St Nicholas' Collegiate Church events"
@@ -30,7 +31,7 @@ SHERIDANS_SOURCE = 'Sheridans Cheesemongers events'
 FEVER_CITY_URL = 'https://feverup.com/en/galway/candlelight'
 FEVER_SOURCE = 'Fever Candlelight Galway'
 SERIES_SOURCE = 'Local recurring events'
-SERIES_FILE = Path(__file__).resolve().parent.parent / 'local_series.json'
+SERIES_FILE = config.HOME / 'local_series.json'
 HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; GalwayEventsBriefing/3.0)'}
 
 

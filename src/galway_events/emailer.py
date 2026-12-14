@@ -4,11 +4,11 @@ from email.message import EmailMessage
 from html import escape
 from datetime import datetime, timedelta
 
-from config import SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, EMAIL_FROM, EMAIL_TO, TZ
-from sources.sport import SPORT_SOURCE
-from ideas import choose_wet_day_idea, load_ideas, tv_for_day, upcoming_tv
-from sources.cinema import CINEMA_NAME
-from weather import city_days, describe_day, is_wet, next_weekend_dates
+from galway_events.config import SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, EMAIL_FROM, EMAIL_TO, TZ
+from galway_events.sources.sport import SPORT_SOURCE
+from galway_events.ideas import choose_wet_day_idea, load_ideas, tv_for_day, upcoming_tv
+from galway_events.sources.cinema import CINEMA_NAME
+from galway_events.weather import city_days, describe_day, is_wet, next_weekend_dates
 
 
 def _safe(value):

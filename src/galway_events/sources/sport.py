@@ -14,8 +14,8 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
-from config import TZ
-from sources.web_events import _make_event
+from galway_events.config import TZ
+from galway_events.sources.web_events import _make_event
 
 SPORT_SOURCE = 'Sport fixtures'
 HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; GalwayEventsBriefing/3.0)'}

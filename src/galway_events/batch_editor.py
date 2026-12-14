@@ -11,9 +11,9 @@ import logging
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
 
-import config
-from ai_providers import generate_json
-from ai_editor import _candidate_score, _event_day, _is_bad_event, _is_local_event
+from galway_events import config
+from galway_events.ai_providers import generate_json
+from galway_events.ai_editor import _candidate_score, _event_day, _is_bad_event, _is_local_event
 
 MAX_DAY_CANDIDATES = 5
 MAX_ANNOUNCEMENT_CANDIDATES = 7

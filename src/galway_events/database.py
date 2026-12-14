@@ -4,7 +4,9 @@ import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
 
-DB_PATH = Path(__file__).parent / 'data' / 'events.db'
+from galway_events import config
+
+DB_PATH = config.HOME / 'data' / 'events.db'
 
 # Additive migrations only: the existing events table and rows are preserved.
 EXTRA_COLUMNS = {

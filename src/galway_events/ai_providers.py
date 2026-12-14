@@ -7,7 +7,7 @@ in .env; API keys are never logged.
 import logging
 import requests
 
-import config
+from galway_events import config
 
 OPENAI_COMPATIBLE_URLS = {
     "groq": "https://api.groq.com/openai/v1",

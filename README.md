@@ -7,21 +7,25 @@ It runs on a Raspberry Pi (SQLite, Gmail SMTP) but works anywhere Python 3.13 do
 ## Setup
 
 ```bash
-uv sync                                   # or: python -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/playwright install --with-deps chromium   # golf and St Nicholas' need a headless browser
+uv sync                                   # installs the galway_events package and its dependencies
+uv run playwright install --with-deps chromium   # golf and St Nicholas' need a headless browser
 cp .env.example .env                      # then fill in the values
 ```
 
 Keep your real `.env` and `data/events.db` when upgrading; never replace them with the examples.
+
+**Project root.** The code lives in `src/galway_events/`. Everything you edit or that is created at run time stays in the project root, the directory you run the command from: `.env`, `data/events.db`, `logs/`, `output/`, `local_series.json` and `indoor_ideas.json`. Set `GALWAY_HOME=/path/to/project` to run from somewhere else.
+
+**macOS note.** If `uv run` fails with `ModuleNotFoundError: No module named 'galway_events'` and the project is under `~/Desktop` or `~/Documents`, macOS (iCloud) is flagging the virtualenv's `.pth` files as hidden and Python 3.13 skips them. Keep the virtualenv outside the synced folder: `export UV_PROJECT_ENVIRONMENT=$HOME/.venvs/galway-events` (add it to your shell profile), then `uv sync`. `tests/test_package.py` fails when the install is broken like this. The Raspberry Pi is not affected.
 
 `.env` essentials: Gmail SMTP settings (`SMTP_*`, `EMAIL_FROM`, `EMAIL_TO`), `TICKETMASTER_API_KEY` (free from developer.ticketmaster.com), and an AI provider (`AI_PROVIDER`, `AI_MODEL`, and the matching key). Everything else is optional and documented in `.env.example`.
 
 ## Running
 
 ```bash
-python main.py            # preview only: writes output/galway-briefing-preview.html, sends nothing
-python main.py --send     # sends the email
-python -m unittest discover -s tests   # tests
+uv run galway-briefing          # preview only: writes output/galway-briefing-preview.html, sends nothing
+uv run galway-briefing --send   # sends the email
+uv run python -m unittest discover -s tests   # tests
 ```
 
 The briefing covers Monday–Sunday. Run on a Monday it covers that week; run any other day it previews the following week. A run takes about four minutes, mostly pacing between AI requests.
@@ -29,21 +33,23 @@ The briefing covers Monday–Sunday. Run on a Monday it covers that week; run an
 Weekly cron on the Pi (the server timezone should be Europe/Dublin; check with `timedatectl`):
 
 ```cron
-0 7 * * 1 cd /srv/server/appdata/galway-events && .venv/bin/python main.py --send >> logs/cron.log 2>&1
+0 7 * * 1 cd /srv/server/appdata/galway-events && .venv/bin/galway-briefing --send >> logs/cron.log 2>&1
 ```
 
 Progress and failures are logged to `logs/events.log`.
 
 ## How it works
 
+Module names in this section are relative to `src/galway_events/`.
+
 | Stage | Code | Notes |
 |---|---|---|
-| Collect | `sources/` | Local calendars (This is Galway, Galway Tourism, Flirt FM, Marrow, Town Hall Theatre, Dangan House, Visit Galway), Eventbrite Ireland, Ticketmaster API, Google News RSS searches, local media (This is Galway, Galway Daily, and Galway Bay FM, Connacht Tribune and Galway Advertiser via site-restricted Google News), St Nicholas' Collegiate Church calendar, Sheridans Cheesemongers wine tastings, tracked-team sport fixtures, plus `local_series.json` |
+| Collect | `src/galway_events/sources/` | Local calendars (This is Galway, Galway Tourism, Flirt FM, Marrow, Town Hall Theatre, Dangan House, Visit Galway), Eventbrite Ireland, Ticketmaster API, Google News RSS searches, local media (This is Galway, Galway Daily, and Galway Bay FM, Connacht Tribune and Galway Advertiser via site-restricted Google News), St Nicholas' Collegiate Church calendar, Sheridans Cheesemongers wine tastings, tracked-team sport fixtures, plus `local_series.json` |
 | Store | `database.py` | SQLite `data/events.db`, additive migrations, junk records quarantined not deleted |
 | Merge | `event_identity.py` | Collapses the same event seen on several sources |
 | Weather and golf | `weather.py`, `golf.py` | Both target the Saturday/Sunday of the briefing week |
 | Edit | `ai_editor.py`, `ai_split.py`, `ai_providers.py` | Candidate selection, AI picks, validation |
-| Render and send | `emailer.py`, `main.py` | HTML email, Gmail SMTP |
+| Render and send | `emailer.py`, `cli.py` | HTML email, Gmail SMTP |
 
 ### Recurring local events and repeat suggestions
 
@@ -79,7 +85,7 @@ The Tickets section lists sales that opened in the last 7 days and sales opening
 | Ireland Rugby men and women | irishrugby.ie fixture lists (ids 91 and 106) |
 | Galway United | galwayunitedfc.ie/fixtures. The season has ended, so the layout of upcoming rows is unverified; results are skipped |
 
-To follow another team, add a parser or a filter in `sources/sport.py`.
+To follow another team, add a parser or a filter in `src/galway_events/sources/sport.py`.
 
 ### Golf
 

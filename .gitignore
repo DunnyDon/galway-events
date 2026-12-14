@@ -1,0 +1,19 @@
+# secrets
+.env
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# generated
+output/
+previews/
+*.db
+*.sqlite3
+
+# tooling
+graphify-out/
+nanolize-runs/
+logs/
+data/

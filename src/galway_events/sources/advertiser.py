@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 import requests
 from bs4 import BeautifulSoup
 
-from sources.rss import category_for, clean_html
+from galway_events.sources.rss import category_for, clean_html
 
 SOURCE = 'Galway Advertiser news'
 ROOT = 'https://www.advertiser.ie'

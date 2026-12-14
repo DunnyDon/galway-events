@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from galway-events!")
+"""Galway Briefing: a weekly Galway events, weather and golf email."""
