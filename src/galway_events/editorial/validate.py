@@ -1,5 +1,6 @@
 """Validation of the model output against the source evidence."""
 
+import re
 from datetime import timedelta
 
 from galway_events.editorial.classify import (
@@ -107,6 +108,7 @@ def validate_editorial(result, candidates):
             break
     result['national_events'] = national_events
 
+    stories = []  # distinctive words of each announcement kept so far, so one story from two outlets appears once
     for section in ('new_announcements', 'national_announcements', 'national_ticket_alerts'):
         cleaned = []
         for pick in result.get(section, []):
@@ -127,6 +129,10 @@ def validate_editorial(result, candidates):
             if section == 'national_ticket_alerts':
                 if not _is_national_ticket_lead(event):
                     continue
+            words = _story_words(event)
+            if any(words & seen for seen in stories):
+                continue
+            stories.append(words)
             cleaned.append(_source_grounded_pick(pick, event))
             used.add(cid)
             if len(cleaned) == 5:
@@ -136,6 +142,16 @@ def validate_editorial(result, candidates):
     result['intro'] = str(result.get('intro') or '')[:240]
     result['weekend_note'] = str(result.get('weekend_note') or '')[:240]
     return result
+
+
+_GENERIC_WORDS = {'galway', 'festival', 'announced', 'announces', 'announcement', 'concert', 'concerts', 'tickets', 'ireland',
+                  'irish', 'revealed', 'confirmed', 'headline', 'headliners', 'tonight', 'weekend', 'general'}
+
+
+def _story_words(event):
+    """Distinctive words (7+ letters) of a headline, outlet suffix removed. shortcut: one shared word means same story; tighten if distinct stories get merged."""
+    title = re.sub(r'\s[-–|]\s[^-–|]+$', '', str(event.get('title') or ''))
+    return {w for w in re.findall(r'[a-z]{7,}', title.lower()) if w not in _GENERIC_WORDS}
 
 
 def _clean_pick(pick):
