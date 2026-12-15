@@ -16,6 +16,9 @@ SMTP_USERNAME = os.getenv('SMTP_USERNAME', '')
 SMTP_PASSWORD = os.getenv('SMTP_PASSWORD', '')
 EMAIL_FROM = os.getenv('EMAIL_FROM', SMTP_USERNAME)
 EMAIL_TO = [x.strip() for x in os.getenv('EMAIL_TO', '').split(',') if x.strip()]
+# Run-health alerts go to the owner only; default to the sending account.
+ALERT_TO = [x.strip() for x in (os.getenv('ALERT_TO') or EMAIL_FROM).split(',') if x.strip()]
+HEALTH_MIN_WEEK_EVENTS = int(os.getenv('HEALTH_MIN_WEEK_EVENTS', '5'))
 TICKETMASTER_API_KEY = os.getenv('TICKETMASTER_API_KEY', '')
 
 # Provider-neutral AI configuration. Provider-specific keys remain supported so

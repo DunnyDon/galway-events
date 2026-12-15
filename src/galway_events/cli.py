@@ -4,7 +4,8 @@ from datetime import datetime, timedelta
 
 from galway_events import config
 from galway_events.database import connect, upsert_event, candidate_events, recent_featured, record_featured
-from galway_events.mail import render_email, send_email
+from galway_events.health import RunHealth
+from galway_events.mail import render_email, send_alert, send_email
 from galway_events.sources.rss import fetch_feed
 from galway_events.sources.ticketmaster import fetch_events as fetch_ticketmaster
 from galway_events.sources.national_discovery import fetch_national_events
@@ -56,55 +57,40 @@ def _event_in_week(event, week_start, week_end):
     return bool(start and end and start <= week_end and end >= week_start)
 
 
+def _report_health(problems, send_message):
+    """Alert the owner on a real run; a preview just prints. An alert failure must never break the run."""
+    if not problems:
+        return
+    if not send_message:
+        print('Run health problems:\n' + '\n'.join(f'- {p}' for p in problems))
+        return
+    try:
+        send_alert(problems)
+    except Exception:
+        logging.exception('Could not send the run-health alert')
+
+
 def run(send_message=False):
     logging.info('Starting Galway events scan')
     conn = connect()  # performs additive schema migrations; never resets existing data
     discovered = []
+    health = RunHealth()
     try:
         for name, url in config.RSS_FEEDS.items():
-            try:
-                items = fetch_feed(name, url)
-                discovered.extend(items)
-                logging.info('RSS %s: %d items', name, len(items))
-            except Exception:
-                logging.exception('RSS source failed: %s', name)
-        try:
-            web_items = fetch_web_events()
-            discovered.extend(web_items)
-            logging.info('Web event calendars: %d canonical listings before global merge', len(web_items))
-        except Exception:
-            logging.exception('Web event calendar discovery failed')
-        for label, fetch in (('Galway Advertiser', fetch_advertiser), ('Town Hall Theatre', fetch_tht), ('University of Galway', fetch_university)):
-            try:
-                venue_items = fetch()
-                discovered.extend(venue_items)
-                logging.info('Venue calendar %s: %d dated listings', label, len(venue_items))
-            except Exception:
-                logging.exception('Venue calendar failed: %s', label)
-        try:
-            sport_items = fetch_sport()
-            discovered.extend(sport_items)
-            logging.info('Tracked-team sport fixtures: %d upcoming', len(sport_items))
-        except Exception:
-            logging.exception('Sport fixtures discovery failed')
-        try:
-            series_items = fetch_local_series()
-            discovered.extend(series_items)
-            logging.info('Local series (recurring + Fever Candlelight): %d dated occurrences', len(series_items))
-        except Exception:
-            logging.exception('Local series discovery failed')
-        try:
-            national_items = fetch_national_events()
-            discovered.extend(national_items)
-            logging.info('National structured event pages: %d records', len(national_items))
-        except Exception:
-            logging.exception('National structured event discovery failed')
-        try:
-            tm_items = fetch_ticketmaster(config.TICKETMASTER_API_KEY)
-            discovered.extend(tm_items)
-            logging.info('Ticketmaster integration: %d events', len(tm_items))
-        except Exception:
-            logging.exception('Ticketmaster source failed')
+            discovered.extend(health.guard(f'RSS {name}', lambda n=name, u=url: fetch_feed(n, u)))
+        for label, fetch in (
+            ('Web event calendars', fetch_web_events),
+            ('Galway Advertiser', fetch_advertiser),
+            ('Town Hall Theatre', fetch_tht),
+            ('University of Galway', fetch_university),
+            ('Tracked-team sport fixtures', fetch_sport),
+            ('Local series (recurring + Fever Candlelight)', fetch_local_series),
+            ('National structured event pages', fetch_national_events),
+            ('Ticketmaster', lambda: fetch_ticketmaster(config.TICKETMASTER_API_KEY)),
+        ):
+            items = health.guard(label, fetch)
+            discovered.extend(items)
+            logging.info('%s: %d items', label, len(items))
 
         # Curated recurring events are regenerated every run; drop old copies so a removed or
         # superseded entry (for example a fallback) cannot linger in the database.
@@ -156,11 +142,7 @@ def run(send_message=False):
         forecasts = all_forecasts()
         opportunities = weekend_opportunities(forecasts)
         golf = search_weekend_golf(forecasts)
-        try:
-            films = fetch_now_playing()
-        except Exception:
-            logging.exception('Cinema listings failed; no rainy-day film suggestions this run')
-            films = []
+        films = health.guard('Cinema listings', fetch_now_playing)
         logging.info(
             'Weekend golf: courses=%d pages_checked=%d verified_two_ball_slots=%d',
             golf.get('courses_checked', 0), golf.get('pages_checked', 0), golf.get('verified_slots', 0),
@@ -177,6 +159,9 @@ def run(send_message=False):
         except Exception:
             logging.exception('AI editorial failed; using conservative date-only fallback')
             editorial = fallback_editorial(candidates, this_week)
+
+        health.assess(week_events=len(this_week), ai_enabled=ai_enabled, golf=golf, forecasts=forecasts,
+                      min_week_events=config.HEALTH_MIN_WEEK_EVENTS)
 
         should_render = bool(candidates or opportunities or golf.get('enabled') or config.SEND_EMPTY_DIGEST)
         if should_render:
@@ -199,6 +184,7 @@ def run(send_message=False):
                 logging.info('Preview generated at %s; email not sent', preview_path)
         else:
             logging.info('No useful discoveries; email suppressed')
+        _report_health(health.problems, send_message)
     finally:
         conn.close()
 
@@ -208,7 +194,13 @@ def main(argv=None):
     parser.add_argument('--send', action='store_true', help='Send the briefing email (default: save preview only)')
     args = parser.parse_args(argv)
     _setup_logging()
-    run(send_message=args.send)
+    try:
+        run(send_message=args.send)
+    except Exception as exc:
+        logging.exception('Briefing run crashed')
+        if args.send:
+            _report_health([f'The run crashed before finishing: {type(exc).__name__}: {exc}'], True)
+        raise
 
 
 if __name__ == '__main__':
