@@ -41,6 +41,13 @@ def _normalise(value):
     return ' '.join(value.split())
 
 
+def _core_title(value):
+    """Title without the site suffix, venue tail and filler word, so one series listed by several sources compares equal."""
+    text = re.sub(r'\s[-–|]\s*visit galway\s*$', '', str(value or ''), flags=re.I)
+    text = re.split(r'\s(?:@|at)\s', text, maxsplit=1, flags=re.I)[0]
+    return ' '.join(w for w in _normalise(text).split() if w != 'night')
+
+
 def _url_key(value):
     try:
         p = urlparse(str(value or ''))
@@ -101,6 +108,10 @@ def _same_event(a, b):
         # Still preserve separate showtimes on the same date.
         same_source = str(a.get('source') or '') == str(b.get('source') or '')
         if same_url and same_source and same_location and _times_compatible(a.get('event_date'), b.get('event_date')):
+            return True
+        # shortcut: different sources title one listing differently and give slightly different start times; merge on core title + overlap + compatible venue, upgrade if two distinct events ever share a core title on one day
+        core = _core_title(a.get('title'))
+        if not same_source and same_location and len(core.split()) >= 2 and core == _core_title(b.get('title')):
             return True
     if not _overlap(ra, rb):
         # A single source page sometimes lists the same recurring event on

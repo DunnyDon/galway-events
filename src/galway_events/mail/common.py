@@ -1,13 +1,14 @@
 """Small HTML helpers shared by the email sections."""
 
-from html import escape
+from html import escape, unescape
 from datetime import datetime
 
 from galway_events.config import TZ
 
 
 def _safe(value):
-    return escape(str(value or ''), quote=True)
+    # Sources (Ticketmaster, RSS) sometimes store text already entity-encoded; decode first so it isn't escaped twice.
+    return escape(unescape(str(value or '')), quote=True)
 
 
 def _format_date(value):
