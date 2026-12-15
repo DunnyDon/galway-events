@@ -41,6 +41,17 @@ def _normalise(value):
     return ' '.join(value.split())
 
 
+_SHARE_JUNK = re.compile(r'\s*Facebook\s+Twitter\s+Linkedin\s+WhatsApp\s+Email(\s+View Detail)?\s*$', re.I)
+_SITE_SUFFIX = re.compile(r'\s[-–|]\s*visit galway\s*$', re.I)
+
+
+def _core_title(value):
+    """Title without the site suffix, venue tail and filler word, so one series listed by several sources compares equal."""
+    text = _SITE_SUFFIX.sub('', str(value or ''))
+    text = re.split(r'\s(?:@|at)\s', text, maxsplit=1, flags=re.I)[0]
+    return ' '.join(w for w in _normalise(text).split() if w != 'night')
+
+
 def _url_key(value):
     try:
         p = urlparse(str(value or ''))
@@ -102,6 +113,10 @@ def _same_event(a, b):
         same_source = str(a.get('source') or '') == str(b.get('source') or '')
         if same_url and same_source and same_location and _times_compatible(a.get('event_date'), b.get('event_date')):
             return True
+        # shortcut: different sources title one listing differently and give slightly different start times; merge on core title + overlap + compatible venue, upgrade if two distinct events ever share a core title on one day
+        core = _core_title(a.get('title'))
+        if not same_source and same_location and len(core.split()) >= 2 and core == _core_title(b.get('title')):
+            return True
     if not _overlap(ra, rb):
         # A single source page sometimes lists the same recurring event on
         # multiple dates. Merge only when title, source, URL and location agree.
@@ -156,8 +171,11 @@ def _merge(group):
     for field in ('venue', 'organiser', 'presale_date', 'presale_name', 'general_sale_date', 'ticket_price', 'recurrence', 'verified_at'):
         if not best.get(field):
             best[field] = next((e.get(field) for e in ranked if e.get(field)), None)
-    if not best.get('description'):
-        best['description'] = next((e.get('description') for e in ranked if e.get('description')), '')
+    best['title'] = _SITE_SUFFIX.sub('', str(best.get('title') or ''))
+    # scraped share-button text marks a poor description: prefer a clean one from another source
+    descriptions = [e.get('description') or '' for e in ranked]
+    clean = [d for d in descriptions if d and not _SHARE_JUNK.search(d)]
+    best['description'] = clean[0] if clean else _SHARE_JUNK.sub('', next((d for d in descriptions if d), ''))
     best['sources'] = sorted({str(e.get('source')) for e in group if e.get('source')})
     best['source_urls'] = list(dict.fromkeys(str(e.get('url')) for e in group if e.get('url')))
     best['source_fingerprints'] = list(dict.fromkeys(str(e.get('fingerprint')) for e in group if e.get('fingerprint')))

@@ -48,8 +48,8 @@ Module names in this section are relative to `src/galway_events/`.
 | Store | `database.py` | SQLite `data/events.db`, additive migrations, junk records quarantined not deleted |
 | Merge | `event_identity.py` | Collapses the same event seen on several sources |
 | Weather and golf | `weather.py`, `golf.py` | Both target the Saturday/Sunday of the briefing week |
-| Edit | `ai_editor.py`, `ai_split.py`, `ai_providers.py` | Candidate selection, AI picks, validation |
-| Render and send | `emailer.py`, `cli.py` | HTML email, Gmail SMTP |
+| Edit | `editorial/`, `ai_split.py`, `ai_providers.py` | Candidate selection (`classify`, `pools`), AI picks (`pipeline`, `payload`, `prompts`), validation (`validate`), Python fallback (`fallback`) |
+| Render and send | `mail/`, `cli.py` | HTML email sections (`planner`, `sections`, `tickets`, `cards`), `render`, Gmail SMTP (`send`) |
 
 ### Recurring local events and repeat suggestions
 

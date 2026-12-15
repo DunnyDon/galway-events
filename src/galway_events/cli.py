@@ -1,24 +1,30 @@
 import argparse
 import logging
 from datetime import datetime, timedelta
-from pathlib import Path
 
 from galway_events import config
 from galway_events.database import connect, upsert_event, candidate_events, recent_featured, record_featured
-from galway_events.emailer import render_email, send_email
+from galway_events.mail import render_email, send_email
 from galway_events.sources.rss import fetch_feed
 from galway_events.sources.ticketmaster import fetch_events as fetch_ticketmaster
 from galway_events.sources.national_discovery import fetch_national_events
 from galway_events.sources.web_events import fetch_all as fetch_web_events
 from galway_events.sources.cinema import fetch_now_playing
-from galway_events.sources.local_series import SERIES_SOURCE, ST_NICHOLAS_SOURCE, SHERIDANS_SOURCE, FEVER_SOURCE, fetch_local_series
+from galway_events.sources.local_series import (
+    SERIES_SOURCE,
+    ST_NICHOLAS_SOURCE,
+    SHERIDANS_SOURCE,
+    FEVER_SOURCE,
+    fetch_local_series,
+)
 from galway_events.sources.venues import THT_SOURCE, UNI_SOURCE
 from galway_events.sources.sport import fetch_sport
 from galway_events.sources.advertiser import fetch_advertiser
 from galway_events.sources.venues import fetch_tht, fetch_university
 from galway_events.weather import all_forecasts, weekend_opportunities
 from galway_events.golf import search_weekend_golf
-from galway_events.ai_editor import analyse, fallback_editorial, featured_series_keys, series_key, _is_bad_event
+from galway_events.editorial import analyse, fallback_editorial, featured_series_keys, series_key
+from galway_events.editorial.classify import _is_bad_event
 from galway_events.event_identity import canonicalize_events
 
 BASE = config.HOME

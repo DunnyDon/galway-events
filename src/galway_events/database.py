@@ -2,7 +2,6 @@ import json
 import re
 import sqlite3
 from datetime import datetime, timedelta
-from pathlib import Path
 
 from galway_events import config
 

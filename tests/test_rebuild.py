@@ -19,12 +19,13 @@ sys.path.insert(0, str(ROOT / 'src'))
 
 from bs4 import BeautifulSoup
 from galway_events import database
-from galway_events.ai_editor import (
-    _pool_candidates, _select_ai_candidates, _is_galway_announcement_lead, _is_national_ticket_lead,
-    _is_national_event, _is_national_announcement_lead, _published_recently, validate_editorial, _week_dates, _event_day, _is_bad_event, _is_local_event, _source_grounded_pick,
-)
+from galway_events.editorial.classify import _is_galway_announcement_lead, _is_national_ticket_lead, _is_national_event, _is_national_announcement_lead, _published_recently, _is_bad_event, _is_local_event
+from galway_events.editorial.dates import _week_dates, _event_day
+from galway_events.editorial.pools import _pool_candidates, _select_ai_candidates
+from galway_events.editorial.validate import validate_editorial, _source_grounded_pick
 from galway_events.config import TZ
-from galway_events.emailer import _golf_block, render_email
+from galway_events.mail import render_email
+from galway_events.mail.sections import _golf_block
 from galway_events.event_identity import canonicalize_events
 from galway_events.golf import _check_course, _slots_from_teesheet
 from galway_events.sources.ticketmaster import _event_record
@@ -466,7 +467,7 @@ if __name__ == '__main__':
 
 class FinalReleaseTests(unittest.TestCase):
     def test_taxonomy_title_and_archive_url_rejected(self):
-        from galway_events.ai_editor import _is_bad_event
+        from galway_events.editorial.classify import _is_bad_event
         self.assertTrue(_is_bad_event({'title': 'YOUTH EVENTS', 'url': 'https://thisisgalway.ie/events/youth-events/'}))
         self.assertTrue(_is_bad_event({'title': 'CHRISTMAS', 'url': 'https://thisisgalway.ie/events/christmas/'}))
 
@@ -485,7 +486,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertEqual(parse_jsonld_events(html, 'Test', 'https://example.ie'), [])
 
     def test_national_announcement_is_separate_from_ticket_alert(self):
-        from galway_events.ai_editor import _is_national_announcement_lead, _is_national_ticket_lead
+        from galway_events.editorial.classify import _is_national_announcement_lead, _is_national_ticket_lead
         from datetime import datetime, timezone
         now = datetime.now(timezone.utc).isoformat()
         lead = {'source': 'Ireland announced concerts and tours', 'title': 'Irish band announces Dublin tour dates',
@@ -495,7 +496,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertFalse(_is_national_ticket_lead(lead))
 
     def test_golf_no_slots_still_shows_official_booking_links(self):
-        from galway_events.emailer import _golf_block
+        from galway_events.mail.sections import _golf_block
         html = _golf_block({'courses_checked': 1, 'pages_checked': 1, 'results': [
             {'course': 'Athenry Golf Club', 'status': 'checked_no_verifiable_two_ball',
              'booking_url': 'https://visitors.brsgolf.com/athenry', 'slots': []}
@@ -678,7 +679,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertEqual([(e['title'], e['event_date'][:16]) for e in events], [('Galway United v Bohemian Fc', '2027-03-05T19:45')])
 
     def test_sport_section_lists_this_week_and_is_kept_out_of_the_ai_pool(self):
-        from galway_events.emailer import _sport_block
+        from galway_events.mail.sections import _sport_block
         from galway_events.sources.sport import SPORT_SOURCE
         now = datetime.now(TZ).isoformat()
         def fixture(fp, when, title):
@@ -721,7 +722,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertEqual(films[0]['url'], 'https://www.eyecinema.ie/movies/1-ebenezer/')
 
     def test_wet_day_gets_weather_and_a_film_idea_dry_day_does_not(self):
-        from galway_events.emailer import _daily_planner
+        from galway_events.mail.planner import _daily_planner
         from galway_events.weather import is_wet, describe_day
         wet = {'date': '2026-11-16', 'max': 9, 'min': 6, 'rain_probability': 85, 'rain_mm': 6, 'wind_kmh': 20, 'code': 63}
         dry = {'date': '2026-11-17', 'max': 12, 'min': 7, 'rain_probability': 10, 'rain_mm': 0, 'wind_kmh': 10, 'code': 1}
@@ -738,7 +739,9 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertNotIn('Wet day idea', _daily_planner(schedule, {}, {'2026-11-16': dry, '2026-11-17': dry}, films))
 
     def test_recurring_event_featured_recently_loses_its_default_place(self):
-        from galway_events.ai_editor import series_key, featured_series_keys, _candidate_score, _top_up_daily
+        from galway_events.editorial import series_key, featured_series_keys
+        from galway_events.editorial.classify import _candidate_score
+        from galway_events.editorial.fallback import _top_up_daily
         day = _week_dates()[2]
         weekly = {'fingerprint': 'w', 'title': 'Irish Dancing Galway', 'source': 'Local recurring events', 'recurrence': 'Weekly',
                   'location': 'Eyre Square, Galway', 'category': 'Music', 'url': 'https://example.ie/w',
@@ -803,7 +806,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertIsNone(_event_record(placeholder, 'galway', '')['general_sale_date'])
 
     def test_ticket_alerts_group_a_tour_and_cover_recent_and_upcoming_sales(self):
-        from galway_events.emailer import ticket_alert_groups, _ticket_alerts_block
+        from galway_events.mail.tickets import ticket_alert_groups, _ticket_alerts_block
         now = datetime(2026, 11, 14, 12, 0, tzinfo=TZ)
         def show(fp, title, venue, when_show, public, **extra):
             return dict({'fingerprint': fp, 'source': 'Ticketmaster Galway', 'title': title, 'venue': venue, 'location': venue + ', Galway',
@@ -844,7 +847,7 @@ class FinalReleaseTests(unittest.TestCase):
         self.assertFalse(is_indoor({'title': 'Irish Dancing', 'location': 'Eyre Square, Galway'}))
 
     def test_planner_shows_tv_highlight_on_its_day_even_when_dry(self):
-        from galway_events.emailer import _daily_planner, _tv_soon_block
+        from galway_events.mail.planner import _daily_planner, _tv_soon_block
         dry = {'date': '2026-12-04', 'max': 10, 'min': 5, 'rain_probability': 10, 'rain_mm': 0}
         ideas = {'tv': [{'title': 'The Late Late Toy Show', 'date': '2026-12-04', 'channel': 'RTÉ One', 'time': '21:35', 'url': 'https://www.rte.ie/'}]}
         html = _daily_planner([{'date': '2026-12-04', 'picks': []}], {}, {'2026-12-04': dry}, [], ideas)
