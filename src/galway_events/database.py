@@ -138,6 +138,12 @@ def candidate_events(conn, days=60, dated_limit=1500, lead_limit=500, sale_limit
         ORDER BY date(substr(event_date, 1, 10)) >= date('now') DESC,
                  date(substr(event_date, 1, 10)) ASC, first_seen DESC
         LIMIT ?''', (f'-{days} days', dated_limit)).fetchall()
+    # Events that began earlier but are still running (an ice rink, an exhibition) sort after every upcoming
+    # event, so a long upcoming list would cut them off the LIMIT above: fetch them on their own.
+    running = conn.execute('''SELECT * FROM events
+        WHERE quality_status != 'quarantined' AND event_date IS NOT NULL AND event_end_date IS NOT NULL
+          AND date(substr(event_date, 1, 10)) < date('now') AND date(substr(event_end_date, 1, 10)) >= date('now')
+        LIMIT 200''').fetchall()
     leads = conn.execute('''SELECT * FROM events
         WHERE quality_status != 'quarantined' AND event_date IS NULL AND (
               first_seen >= datetime('now', ?)
@@ -153,7 +159,7 @@ def candidate_events(conn, days=60, dated_limit=1500, lead_limit=500, sale_limit
            OR date(substr(presale_date, 1, 10)) BETWEEN date('now', '-7 days') AND date('now', '+21 days'))
         LIMIT ?''', (sale_limit,)).fetchall()
     seen, rows = set(), []
-    for row in list(dated) + list(leads) + list(selling):
+    for row in list(dated) + list(running) + list(leads) + list(selling):
         if row['id'] not in seen:
             seen.add(row['id'])
             rows.append(row)

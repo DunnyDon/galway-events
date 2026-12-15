@@ -9,7 +9,7 @@ from galway_events.weather import city_days
 from galway_events.mail.cards import _section
 from galway_events.mail.common import _safe
 from galway_events.mail.planner import _daily_planner, _tv_soon_block
-from galway_events.mail.sections import _golf_block, _sport_block, _weather_block
+from galway_events.mail.sections import _golf_block, _ongoing_block, _sport_block, _weather_block
 from galway_events.mail.tickets import _ticket_alerts_block
 
 
@@ -24,8 +24,11 @@ def render_email(editorial, candidates, forecasts, opportunities, golf=None, ai_
     picks = editorial or {}
     ideas = load_ideas() if ideas is None else ideas
     sport_events = [e for e in candidates if e.get('source') == SPORT_SOURCE]
+    planned = {str(p.get('candidate_id')) for d in picks.get('daily_schedule', []) for p in d.get('picks', [])}
+    ongoing = _ongoing_block(candidates, week_start, week_end, exclude=planned)
     sections = [
-        _daily_planner(picks.get('daily_schedule', []), lookup, city_days(forecasts or []), films, ideas, sport_events),
+        _daily_planner(picks.get('daily_schedule', []), lookup, city_days(forecasts or []), films, ideas, sport_events, has_ongoing=bool(ongoing)),
+        ongoing,
         _tv_soon_block(ideas, now.date()),
         _sport_block(candidates, now.date(), week_end),
         _section('Newly announced in Galway', 'Genuinely new local event announcements with a verified publication date', picks.get('new_announcements', []), lookup, 'No credible new Galway announcement passed the checks this run.'),

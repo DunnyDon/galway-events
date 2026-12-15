@@ -1,7 +1,9 @@
-"""Weather, golf and sport sections."""
+"""Weather, golf, sport and ongoing-attraction sections."""
 
-from datetime import datetime
+from datetime import date, datetime
 
+from galway_events.editorial.classify import _candidate_score, _is_local_event, _is_noise_title
+from galway_events.mail.cards import _event_card
 from galway_events.sources.sport import SPORT_SOURCE
 from galway_events.weather import next_weekend_dates
 from galway_events.mail.common import _format_date, _safe
@@ -107,3 +109,34 @@ def _sport_block(candidates, start, end):
         title_html = f'<a href="{link}" style="color:#1456a0;text-decoration:none;font-weight:700">{title}</a>' if link.startswith(('https://', 'http://')) else f'<strong>{title}</strong>'
         rows.append(f'<li style="margin:6px 0;font-size:12px">{_safe(_format_date(event.get("event_date")))} · {title_html}<div style="color:#536273">{venue} · {extra}</div></li>')
     return f'<section style="margin:19px 0">{heading}{sub}<ul style="padding-left:18px">{"".join(rows)}</ul></section>'
+
+
+ONGOING_LIMIT = 4
+ONGOING_MIN_DAYS = 5  # shorter runs (a two-night concert) belong on their own day
+
+
+def ongoing_events(candidates, week_start, week_end, exclude=()):
+    """Local events that run across the week (an ice rink, a market, an exhibition): not a plan for one day, but worth a line when days are quiet."""
+    first, last = week_start.isoformat(), week_end.isoformat()
+    found = []
+    for e in candidates:
+        start, end = str(e.get('event_date') or '')[:10], str(e.get('event_end_date') or '')[:10]
+        if not (start and end and start <= last and end >= first) or e.get('recurrence'):
+            continue
+        if (date.fromisoformat(end) - date.fromisoformat(start)).days < ONGOING_MIN_DAYS:
+            continue
+        if str(e.get('fingerprint')) in exclude or not str(e.get('url') or '').startswith(('https://', 'http://')):
+            continue
+        if _is_local_event(e) and not _is_noise_title(e) and _candidate_score(e) >= 5:
+            found.append(e)
+    found.sort(key=lambda e: (-_candidate_score(e), str(e.get('title') or '')))
+    return found[:ONGOING_LIMIT]
+
+
+def _ongoing_block(candidates, week_start, week_end, exclude=()):
+    events = ongoing_events(candidates, week_start, week_end, exclude)
+    if not events:
+        return ''
+    cards = ''.join(_event_card({'summary': ' '.join(str(e.get('description') or '').split())[:160], 'why_pick': ''}, e) for e in events)
+    return ('<section style="margin:19px 0"><h2 style="font-size:17px;margin:0 0 2px;color:#172b4d">🎡 Ongoing this week</h2>'
+            f'<div style="font-size:11px;color:#718096">Running across the week rather than on one day; check opening times</div>{cards}</section>')

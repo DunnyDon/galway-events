@@ -30,7 +30,7 @@ def _rainy_day_idea(idea):
     return _idea_box(f'☔ Wet day idea: head indoors to {_link(item.get("url"), item["name"])}. {_safe(item.get("note") or "")}')
 
 
-def _daily_planner(schedule, lookup, weather_days=None, films=None, ideas=None, sport_events=None):
+def _daily_planner(schedule, lookup, weather_days=None, films=None, ideas=None, sport_events=None, has_ongoing=False):
     weather_days = weather_days or {}
     ideas = ideas or {}
     day_blocks = []
@@ -46,7 +46,8 @@ def _daily_planner(schedule, lookup, weather_days=None, films=None, ideas=None, 
         picks = [p for p in day.get('picks', []) if p.get('candidate_id') in lookup]
         body = ''.join(_event_card(p, lookup[p['candidate_id']]) for p in picks)
         if not body:
-            body = '<p style="font-size:12px;color:#7b8794;margin:6px 0 2px">No standout, date-confirmed events found for this day yet.</p>'
+            more = ' See Ongoing this week below.' if has_ongoing else ''
+            body = f'<p style="font-size:12px;color:#7b8794;margin:6px 0 2px">No dated events listed for this day yet.{more}</p>'
         tv = tv_for_day(day['date'], ideas, sport_events)
         wet = bool(forecast) and is_wet(forecast)
         extra = ''
