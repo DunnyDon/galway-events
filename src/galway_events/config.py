@@ -74,7 +74,7 @@ RSS_FEEDS = {
     'Ireland ticket on-sales': 'https://news.google.com/rss/search?q=(Dublin+OR+Cork+OR+Galway+OR+Belfast+OR+Limerick)+(presale+OR+%22on+sale%22+OR+%22tickets+go+on+sale%22)+(concert+OR+comedy+OR+sport)+when:30d&hl=en-IE&gl=IE&ceid=IE:en',
     'Irish sport announcements': 'https://news.google.com/rss/search?q=Ireland+(GAA+OR+rugby+OR+soccer)+(fixtures+OR+announces+OR+tickets)+when:30d&hl=en-IE&gl=IE&ceid=IE:en',
     'Galway food and culture': 'https://news.google.com/rss/search?q=Galway+food+drink+tasting+exhibition+theatre+event+when:30d&hl=en-IE&gl=IE&ceid=IE:en',
-    'Galway outdoor and islands': 'https://news.google.com/rss/search?q=Galway+Connemara+Aran+Islands+hiking+camping+kayaking+events+when:30d&hl=en-IE&gl=IE&ceid=IE:en',
+    'Galway outdoor and islands': 'https://news.google.com/rss/search?q=Galway+(hiking+OR+kayaking+OR+camping+OR+Connemara+OR+%22Aran+Islands%22)+events+when:30d&hl=en-IE&gl=IE&ceid=IE:en',
 }
 
 # Keep the AI prompt small enough for low TPM provider tiers.
