@@ -49,6 +49,20 @@ class EmailPolishTests(unittest.TestCase):
                                      'weekend_note': ''}, leads)
         self.assertEqual(len(result['national_announcements']), 1)
 
+    def test_merged_listing_drops_site_suffix_and_share_button_text(self):
+        rows = [
+            {'title': 'Celtic Tales Storytelling - Visit Galway', 'source': 'Visit Galway live shows', 'event_date': '2026-12-24',
+             'url': 'https://www.visitgalway.ie/events/celtic/', 'location': 'Galway',
+             'description': '17 December 2026 Celtic Tales Storytelling @ The Crane Bar Facebook Twitter Linkedin WhatsApp Email View Detail'},
+            {'title': 'Celtic Tales storytelling night at The Crane Bar', 'source': 'Local recurring events', 'event_date': '2026-12-24T19:30:00+00:00',
+             'url': 'https://www.eventbrite.ie/o/celtic', 'location': 'The Crane Bar, Galway', 'description': 'Weekly storytelling at The Crane Bar.'},
+        ]
+        merged = canonicalize_events(rows)[0]
+        self.assertEqual(merged['title'], 'Celtic Tales Storytelling')
+        self.assertEqual(merged['description'], 'Weekly storytelling at The Crane Bar.')
+        solo = canonicalize_events([rows[0]])[0]
+        self.assertNotIn('Facebook', solo['description'])
+
 
 if __name__ == '__main__':
     unittest.main()
