@@ -3,7 +3,7 @@ import logging
 from datetime import datetime, timedelta
 
 from galway_events import config
-from galway_events.database import connect, upsert_event, candidate_events, recent_featured, record_featured
+from galway_events.database import connect, upsert_event, candidate_events, listing_first_seen, note_listings, recent_featured, record_featured
 from galway_events.health import RunHealth
 from galway_events.mail import render_email, send_alert, send_email
 from galway_events.sources.rss import fetch_feed
@@ -116,6 +116,7 @@ def run(send_message=False):
             logging.warning('Quarantined %d deterministic junk legacy records (rows retained)', quarantined)
 
         stored = [dict(row) for row in candidate_events(conn, days=60)]
+        note_listings(conn, stored)
         quality = [event for event in stored if not _is_bad_event(event)]
         candidates = canonicalize_events(quality)
         logging.info(
@@ -165,7 +166,8 @@ def run(send_message=False):
 
         should_render = bool(candidates or opportunities or golf.get('enabled') or config.SEND_EMPTY_DIGEST)
         if should_render:
-            html = render_email(editorial, candidates, forecasts, opportunities, golf=golf, ai_enabled=ai_enabled, films=films)
+            html = render_email(editorial, candidates, forecasts, opportunities, golf=golf, ai_enabled=ai_enabled, films=films,
+                                listing_first_seen=listing_first_seen(conn))
             subject = f"The Galway Briefing — {now.strftime('%a %d %b')}"
             if send_message:
                 send_email(subject, html)
