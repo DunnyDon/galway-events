@@ -43,6 +43,10 @@ MONTHS = {
 MONTH_PATTERN = r'(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
 DAY_MONTH_RE = re.compile(rf'(?i)\b(\d{{1,2}})(?!\d)(?:st|nd|rd|th)?\s+{MONTH_PATTERN}(?:\s*,?\s*(\d{{4}}))?')
 MONTH_DAY_RE = re.compile(rf'(?i)\b{MONTH_PATTERN}\s+(\d{{1,2}})(?!\d)(?:st|nd|rd|th)?(?:\s*,?\s*(\d{{4}}))?')
+# "1 October - 30 November 2026" / "Oct 1 - Nov 30, 2026": the year is written once, at the end.
+_SEP = r'\s*[-–]\s*'
+RANGE_DM_RE = re.compile(rf'(?i)\b(\d{{1,2}})(?!\d)(?:st|nd|rd|th)?\s+{MONTH_PATTERN}{_SEP}(\d{{1,2}})(?!\d)(?:st|nd|rd|th)?\s+{MONTH_PATTERN}\s*,?\s*(20\d{{2}})')
+RANGE_MD_RE = re.compile(rf'(?i)\b{MONTH_PATTERN}\s+(\d{{1,2}})(?!\d)(?:st|nd|rd|th)?{_SEP}{MONTH_PATTERN}\s+(\d{{1,2}})(?!\d)(?:st|nd|rd|th)?\s*,?\s*(20\d{{2}})')
 ISO_RE = re.compile(r'\b(20\d{2})-(\d{2})-(\d{2})\b')
 WEEKDAYS = {'monday': 0, 'tuesday': 1, 'wednesday': 2, 'thursday': 3, 'friday': 4, 'saturday': 5, 'sunday': 6}
 
@@ -102,6 +106,21 @@ def _year_for(month, day, explicit_year=None):
 def _extract_dates(text):
     """Extract explicit date mentions; ranges return start/end pairs."""
     found = []
+    # Ranges whose start omits the year take the end's year (a start after the end belongs to the year before).
+    # Blank them out afterwards so the general pass below cannot re-read the start and roll it into next year.
+    for regex, order in ((RANGE_DM_RE, 'dm'), (RANGE_MD_RE, 'md')):
+        for match in regex.finditer(text):
+            try:
+                a, b, c, d, year = match.groups()
+                (day1, m1, day2, m2) = (a, b, c, d) if order == 'dm' else (b, a, d, c)
+                end = date(int(year), MONTHS[m2.lower()[:3]], int(day2))
+                start = date(int(year), MONTHS[m1.lower()[:3]], int(day1))
+                if start > end:
+                    start = start.replace(year=start.year - 1)
+                found.extend([start, end])
+            except (ValueError, KeyError):
+                continue
+        text = regex.sub(lambda m: ' ' * len(m.group(0)), text)
     for match in ISO_RE.finditer(text):
         try:
             found.append(date(int(match.group(1)), int(match.group(2)), int(match.group(3))))
