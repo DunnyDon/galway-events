@@ -18,6 +18,21 @@ OPENAI_COMPATIBLE_URLS = {
 }
 
 
+def _read_choice(response):
+    """Log how the model finished and return its text. A response cut off at the token cap is an error:
+    reasoning tokens count toward the cap, so a small cap can leave the JSON unfinished."""
+    choice = response.choices[0]
+    usage = getattr(response, 'usage', None)
+    completion = getattr(usage, 'completion_tokens', None)
+    logging.info('AI response: finish_reason=%s completion_tokens=%s total_tokens=%s',
+                 choice.finish_reason, completion, getattr(usage, 'total_tokens', None))
+    if choice.finish_reason == 'length':
+        raise RuntimeError(f'AI output cut off at the token cap (finish_reason=length, completion_tokens={completion})')
+    if not choice.message.content:
+        raise RuntimeError(f'AI returned an empty response (finish_reason={choice.finish_reason})')
+    return choice.message.content.strip()
+
+
 def generate_json(instructions, input_text, max_output_tokens=4200):
     """Generate JSON using the configured provider.
 
@@ -75,11 +90,7 @@ def generate_json(instructions, input_text, max_output_tokens=4200):
         else:
             kwargs["max_tokens"] = max_output_tokens
 
-        response = client.chat.completions.create(**kwargs)
-        content = response.choices[0].message.content
-        if not content:
-            raise RuntimeError(f"AI provider '{provider}' returned an empty response")
-        return content.strip()
+        return _read_choice(client.chat.completions.create(**kwargs))
 
     if provider == "anthropic":
         response = requests.post(
