@@ -1,9 +1,10 @@
 """Ticket sale alerts."""
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from galway_events.config import TZ
+from galway_events.editorial.classify import _candidate_score
 from galway_events.mail.common import _display_place, _format_date, _safe
 
 
@@ -21,6 +22,42 @@ def _parse_sale_datetime(value):
 
 def _is_galway(event):
     return 'galway' in f"{event.get('venue') or ''} {event.get('location') or ''}".lower()
+
+
+NEW_LISTING_LIMIT = 5
+# shortcut: venue sites carry no ticket data, so "ticketed" is judged from the source or link; widen when a ticketing site is added
+_TICKETED = ('eventbrite', 'town hall theatre', 'marrow', 'ticket')
+
+
+def _as_datetime(value):
+    try:
+        dt = datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+        return dt if dt.tzinfo else dt.replace(tzinfo=TZ)
+    except (ValueError, TypeError):
+        return None
+
+
+def new_listings(candidates, first_seen, now=None, recent_days=7, limit=NEW_LISTING_LIMIT):
+    """Galway ticketed events first listed in the last `recent_days` ("new on sale"). Ticketmaster events, weekly series
+    and sources met for the first time (baselined) are left out."""
+    now = now or datetime.now(TZ)
+    cutoff, today = now - timedelta(days=recent_days), now.date().isoformat()
+    found = []
+    for event in candidates:
+        sources = [str(s).lower() for s in (event.get('sources') or [event.get('source')])]
+        if any('ticketmaster' in s for s in sources) or event.get('recurrence') or not _is_galway(event):
+            continue
+        url = str(event.get('url') or '')
+        if not url.startswith(('https://', 'http://')) or not any(t in ' '.join(sources) + ' ' + url.lower() for t in _TICKETED):
+            continue
+        if str(event.get('event_date') or '')[:10] < today:
+            continue
+        stamps = [_as_datetime(first_seen[f]) for f in (event.get('source_fingerprints') or [event.get('fingerprint')]) if f in first_seen]
+        if not stamps or None in stamps or min(stamps) < cutoff:
+            continue
+        found.append(event)
+    found.sort(key=lambda e: (-_candidate_score(e), str(e.get('event_date') or '')))
+    return found[:limit]
 
 
 def ticket_alert_groups(candidates, now=None, recent_days=7, ahead_days=21):
@@ -53,12 +90,13 @@ def ticket_alert_groups(candidates, now=None, recent_days=7, ahead_days=21):
     return sorted(groups.values(), key=rank)
 
 
-def _ticket_alerts_block(candidates, now=None):
+def _ticket_alerts_block(candidates, now=None, first_seen=None):
     now = now or datetime.now(TZ)
     groups = ticket_alert_groups(candidates, now)
+    fresh = new_listings(candidates, first_seen or {}, now)
     heading = '<h2 style="font-size:17px;margin:0 0 2px;color:#172b4d">🎟 Tickets: on sale now and coming up</h2>'
     sub = '<div style="font-size:11px;color:#718096">Sale dates from official Ticketmaster records: sales that opened in the last week and ones opening in the next three</div>'
-    if not groups:
+    if not groups and not fresh:
         return f'<section style="margin:20px 0">{heading}{sub}<p style="font-size:12px;color:#64748b">No notable sale openings found for the coming weeks.</p></section>'
     rows = []
     galway = [g for g in groups if any(_is_galway(e) for e in g['events'])][:7]
@@ -85,4 +123,12 @@ def _ticket_alerts_block(candidates, now=None):
         rows.append(f'''<div style="padding:8px 0;border-bottom:1px solid #edf0f3">
           <div style="font-size:14px;line-height:1.35">{flag}{title_link}</div>
           <div style="font-size:12px;line-height:1.5">{status} · {shows}: {_safe(", ".join(venues[:3]))} · {span}{price}</div></div>''')
+    if fresh:
+        rows.append('<div style="font-size:13px;font-weight:700;margin:14px 0 2px;color:#172b4d">New in Galway this week</div>')
+        for event in fresh:
+            link = f'<a href="{_safe(event.get("url"))}" style="color:#1456a0;text-decoration:none;font-weight:700">{_safe(event.get("title") or "Untitled event")}</a>'
+            place = _safe(_display_place(event).split(",")[0].strip())
+            rows.append(f'''<div style="padding:8px 0;border-bottom:1px solid #edf0f3">
+          <div style="font-size:14px;line-height:1.35">📍 {link}</div>
+          <div style="font-size:12px;line-height:1.5"><strong>Just listed</strong> · {_safe(_format_date(event.get("event_date")))} · {place}</div></div>''')
     return f'<section style="margin:20px 0">{heading}{sub}{"".join(rows)}</section>'

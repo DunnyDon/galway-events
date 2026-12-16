@@ -20,6 +20,8 @@ Keep your real `.env` and `data/events.db` when upgrading; never replace them wi
 
 `.env` essentials: Gmail SMTP settings (`SMTP_*`, `EMAIL_FROM`, `EMAIL_TO`), `TICKETMASTER_API_KEY` (free from developer.ticketmaster.com), and an AI provider (`AI_PROVIDER`, `AI_MODEL`, and the matching key). Everything else is optional and documented in `.env.example`.
 
+**New-listing alerts:** the Tickets block also lists up to 5 Galway ticketed events (Eventbrite, Town Hall Theatre, Marrow) first listed in the last 7 days. The first run after deploying only records what exists, so these start appearing from the second run.
+
 **Run health:** each source is retried once on error. On a real `--send` run, problems (a source failing or returning 0 items, AI fallback, fewer than `HEALTH_MIN_WEEK_EVENTS` (default 5) events this week, no golf tee times, empty weather) and crashes are emailed to the owner only (`ALERT_TO`, default `EMAIL_FROM`), never to `EMAIL_TO`. A preview run prints them instead.
 
 ## Running

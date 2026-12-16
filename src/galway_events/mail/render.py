@@ -13,7 +13,7 @@ from galway_events.mail.sections import _golf_block, _ongoing_block, _sport_bloc
 from galway_events.mail.tickets import _ticket_alerts_block
 
 
-def render_email(editorial, candidates, forecasts, opportunities, golf=None, ai_enabled=True, films=None, ideas=None):
+def render_email(editorial, candidates, forecasts, opportunities, golf=None, ai_enabled=True, films=None, ideas=None, listing_first_seen=None):
     now = datetime.now(TZ)
     today = now.strftime('%A %d %B %Y')
     days_until_monday = (-now.date().weekday()) % 7
@@ -34,7 +34,7 @@ def render_email(editorial, candidates, forecasts, opportunities, golf=None, ai_
         _section('Newly announced in Galway', 'Genuinely new local event announcements with a verified publication date', picks.get('new_announcements', []), lookup, 'No credible new Galway announcement passed the checks this run.'),
         _section('Ireland-wide events', 'Selected concerts, comedy, sport and festivals outside Galway', picks.get('national_events', []), lookup, 'No standout Ireland-wide event listing passed the checks this run.'),
         _section('New national event announcements', 'Recent Irish event and tour news; these are leads, not confirmed event listings or sale alerts', picks.get('national_announcements', []), lookup, 'No credible national event announcement passed the checks this run.'),
-        _ticket_alerts_block(candidates),
+        _ticket_alerts_block(candidates, first_seen=listing_first_seen),
         _weather_block(forecasts, opportunities),
         _golf_block(golf),
     ]

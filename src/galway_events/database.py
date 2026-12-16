@@ -1,7 +1,7 @@
 import json
 import re
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from galway_events import config
 
@@ -23,6 +23,10 @@ EXTRA_COLUMNS = {
     'quarantine_reason': 'TEXT',
     'quarantined_at': 'TEXT',
 }
+
+# When each source record was first seen. events.first_seen cannot serve: official-calendar rows are deleted and re-inserted every run.
+LISTING_SEEN_SQL = 'CREATE TABLE IF NOT EXISTS listing_seen (fingerprint TEXT PRIMARY KEY, source TEXT NOT NULL, first_seen TEXT NOT NULL)'
+BASELINE = '1970-01-01T00:00:00+00:00'
 
 
 def connect():
@@ -47,6 +51,7 @@ def connect():
     )''')
     conn.execute('''CREATE TABLE IF NOT EXISTS briefing_history (
         series_key TEXT NOT NULL, week_start TEXT NOT NULL, PRIMARY KEY (series_key, week_start))''')
+    conn.execute(LISTING_SEEN_SQL)
     existing = {row['name'] for row in conn.execute('PRAGMA table_info(events)')}
     for name, declaration in EXTRA_COLUMNS.items():
         if name not in existing:
@@ -164,6 +169,20 @@ def candidate_events(conn, days=60, dated_limit=1500, lead_limit=500, sale_limit
             seen.add(row['id'])
             rows.append(row)
     return rows
+
+
+def note_listings(conn, events, now=None):
+    """Record when each source record was first seen. A source met for the first time is baselined (not new), so a fresh database or a newly added source never floods the new-listing alerts."""
+    now = now or datetime.now(timezone.utc).isoformat()
+    known = {row[0] for row in conn.execute('SELECT DISTINCT source FROM listing_seen')}
+    conn.executemany('INSERT OR IGNORE INTO listing_seen (fingerprint, source, first_seen) VALUES (?, ?, ?)',
+                     [(e['fingerprint'], e.get('source') or '', now if e.get('source') in known else BASELINE)
+                      for e in events if e.get('fingerprint')])
+    conn.commit()
+
+
+def listing_first_seen(conn):
+    return {row['fingerprint']: row['first_seen'] for row in conn.execute('SELECT fingerprint, first_seen FROM listing_seen')}
 
 
 def recent_featured(conn, week_start, weeks=3):
