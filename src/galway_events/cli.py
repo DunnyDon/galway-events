@@ -11,6 +11,7 @@ from galway_events.sources.ticketmaster import fetch_events as fetch_ticketmaste
 from galway_events.sources.national_discovery import fetch_national_events
 from galway_events.sources.web_events import fetch_all as fetch_web_events
 from galway_events.sources.cinema import fetch_now_playing
+from galway_events.sources.discover_ireland import fetch_discover_ireland
 from galway_events.sources.local_series import (
     SERIES_SOURCE,
     ST_NICHOLAS_SOURCE,
@@ -80,6 +81,7 @@ def run(send_message=False):
             discovered.extend(health.guard(f'RSS {name}', lambda n=name, u=url: fetch_feed(n, u), allow_empty=True))
         for label, fetch in (
             ('Web event calendars', fetch_web_events),
+            ('Discover Ireland', fetch_discover_ireland),
             ('Galway Advertiser', fetch_advertiser),
             ('Town Hall Theatre', fetch_tht),
             ('University of Galway', fetch_university),

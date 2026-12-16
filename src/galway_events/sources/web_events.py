@@ -24,7 +24,6 @@ from galway_events.sources.rss import category_for, clean_html
 PAGES = [
     ('This is Galway events', 'https://thisisgalway.ie/events-galway/'),
     ('Galway Tourism events calendar', 'https://www.galwaytourism.ie/galway-events-calendar/'),
-    ('Discover Ireland Galway events', 'https://www.discoverireland.ie/galway-city/events'),
     ('Visit Galway events', 'https://www.visitgalway.ie/events/'),
     ('Visit Galway live shows', 'https://www.visitgalway.ie/the-galway-travel-blog/events-category/live-show/'),
     ('Flirt FM Galway events', 'https://flirtfm.ie/events/'),
