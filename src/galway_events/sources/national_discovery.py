@@ -97,7 +97,9 @@ def parse_jsonld_events(html, source, page_url, now=None):
 def fetch_national_events(session=None, pages=None):
     session = session or requests.Session()
     results = []
-    for source, url in (pages or NATIONAL_PAGES):
+    failures = 0
+    pages = pages or NATIONAL_PAGES
+    for source, url in pages:
         try:
             response = session.get(url, timeout=25, headers={"User-Agent": USER_AGENT})
             response.raise_for_status()
@@ -105,5 +107,8 @@ def fetch_national_events(session=None, pages=None):
             results.extend(structured)
             logging.info("National structured source %s: %d Event records", source, len(results))
         except Exception as exc:
+            failures += 1
             logging.warning("National structured source failed %s: %s", source, type(exc).__name__)
+    if failures == len(pages):
+        raise RuntimeError("Every national structured page failed")  # lets the caller retry and report it
     return results
