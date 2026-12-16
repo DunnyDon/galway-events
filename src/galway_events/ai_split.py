@@ -20,6 +20,11 @@ from galway_events.editorial.pools import _pool_candidates
 from galway_events.editorial.validate import validate_editorial
 from galway_events import weather
 
+# gpt-oss spends part of the cap on reasoning. Measured on gpt-oss-120b: day calls finish in 170-310 of 750 tokens;
+# the overview used all 1300 and was cut off (finish_reason=length, Groq 400); with more room it used 2238 (120b) or 1070 (20b).
+DAY_MAX_TOKENS = 750
+OVERVIEW_MAX_TOKENS = 3000
+
 DAY_INSTRUCTIONS = """You are the editor of a personal Galway weekly planner. You are given the listed events
 for ONE calendar day. Pick the 0-4 most worthwhile for a local reader.
 - Favour distinctive live music, comedy, theatre, storytelling, festivals, food and drink tastings, sport and unusual one-offs.
@@ -87,8 +92,10 @@ def _parse_json(raw):
     return json.loads(cleaned)
 
 
-def _call(label, instructions, payload, max_output, pacer):
-    """One paced request. Returns a dict, or None if this call failed (callers degrade gracefully)."""
+def _call(label, instructions, payload, max_output, pacer, problems=None):
+    """One paced request. Returns a dict, or None if this call failed (callers degrade gracefully).
+    Each failure is also appended to `problems` so the run-health report can name it."""
+    problems = [] if problems is None else problems
     text = json.dumps(payload, ensure_ascii=False)
     tokens = _estimate_tokens(instructions, text, max_output)
     for attempt in range(3):
@@ -103,8 +110,11 @@ def _call(label, instructions, payload, max_output, pacer):
                 logging.warning('AI split call %s rate-limited; backing off', label)
                 pacer.sleep(20)
                 continue
-            logging.warning('AI split call %s failed: %s', label, type(exc).__name__)
+            detail = f'{type(exc).__name__}: {message[:300]}'
+            logging.warning('AI split call %s failed: %s', label, detail)
+            problems.append(f'AI call "{label}" failed: {detail}')
             return None
+    problems.append(f'AI call "{label}" kept hitting the rate limit and was skipped')
     return None
 
 
@@ -112,6 +122,7 @@ def analyse_split(candidates, forecasts, opportunities, golf_results, dates, pac
     pacer = pacer or TokenPacer(config.AI_TPM_LIMIT)
     pools = _pool_candidates(candidates, dates)
     calls_ok = 0
+    problems = []
 
     forecast_days = weather.city_days(forecasts)
     daily = []
@@ -122,7 +133,7 @@ def analyse_split(candidates, forecasts, opportunities, golf_results, dates, pac
         picks = []
         if listed:
             response = _call(f'day {key}', DAY_INSTRUCTIONS,
-                             {'date': key, 'weather': weather.describe_day(forecast_days.get(key)), 'candidates': _candidate_payload(listed)}, 750, pacer)
+                             {'date': key, 'weather': weather.describe_day(forecast_days.get(key)), 'candidates': _candidate_payload(listed)}, DAY_MAX_TOKENS, pacer, problems)
             if response is not None:
                 calls_ok += 1
                 picks = [p for p in response.get('picks', []) if isinstance(p, dict)][:4]
@@ -140,7 +151,7 @@ def analyse_split(candidates, forecasts, opportunities, golf_results, dates, pac
                 for i in opportunities[:3]
             ],
         }
-        response = _call('overview', OVERVIEW_INSTRUCTIONS, payload, 1300, pacer)
+        response = _call('overview', OVERVIEW_INSTRUCTIONS, payload, OVERVIEW_MAX_TOKENS, pacer, problems)
         if response is not None:
             calls_ok += 1
             overview = response
@@ -157,4 +168,6 @@ def analyse_split(candidates, forecasts, opportunities, golf_results, dates, pac
         'national_ticket_alerts': overview.get('national_ticket_alerts') or [],
         'weekend_note': overview.get('weekend_note') or '',
     }
-    return _top_up_daily(validate_editorial(result, candidates), candidates)
+    editorial = _top_up_daily(validate_editorial(result, candidates), candidates)
+    editorial['ai_problems'] = problems  # read and removed by cli, which reports them to run health
+    return editorial

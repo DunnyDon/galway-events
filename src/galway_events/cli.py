@@ -154,6 +154,8 @@ def run(send_message=False):
             # One bounded editorial request for the globally deduplicated week.
             editorial = analyse(candidates, forecasts, opportunities, golf_results=golf.get('results'))
             ai_enabled = editorial is not None
+            for problem in (editorial or {}).pop('ai_problems', []):
+                health.flag(problem)
             if editorial is None:
                 logging.warning('AI editorial unavailable; using conservative date-only fallback')
                 editorial = fallback_editorial(candidates, this_week)
