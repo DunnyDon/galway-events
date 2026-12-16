@@ -37,10 +37,13 @@ The briefing covers Monday–Sunday. Run on a Monday it covers that week; run an
 Weekly cron on the Pi (the server timezone should be Europe/Dublin; check with `timedatectl`):
 
 ```cron
+55 6 * * 1 cd /srv/server/appdata/galway-events && scripts/pi-update.sh >> logs/update.log 2>&1 || .venv/bin/galway-briefing --alert "Pi update failed: the previous version will run"
 0 7 * * 1 cd /srv/server/appdata/galway-events && .venv/bin/galway-briefing --send >> logs/cron.log 2>&1
 ```
 
 Progress and failures are logged to `logs/events.log`.
+
+**CI and deploys.** GitHub Actions runs the unit tests on every pull request and every push to `main` (`.github/workflows/tests.yml`). At 06:55 on Mondays the Pi runs `scripts/pi-update.sh` (`git pull --ff-only` then `uv sync --frozen`); if that fails you get an owner alert (`ALERT_TO`) and the previously installed version still sends the briefing at 07:00. The Pi must have been set up with a clone of this repository (it is public, so HTTPS works) and `uv` installed.
 
 ## How it works
 
