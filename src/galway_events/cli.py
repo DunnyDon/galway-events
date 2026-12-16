@@ -196,8 +196,12 @@ def run(send_message=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Build the Galway weekly events briefing')
     parser.add_argument('--send', action='store_true', help='Send the briefing email (default: save preview only)')
+    parser.add_argument('--alert', metavar='MESSAGE', help='Email MESSAGE to the owner (ALERT_TO) and exit; used by the Pi update step')
     args = parser.parse_args(argv)
     _setup_logging()
+    if args.alert:
+        send_alert([args.alert])
+        return
     try:
         run(send_message=args.send)
     except Exception as exc:
