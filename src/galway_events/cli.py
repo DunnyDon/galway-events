@@ -77,7 +77,7 @@ def run(send_message=False):
     health = RunHealth()
     try:
         for name, url in config.RSS_FEEDS.items():
-            discovered.extend(health.guard(f'RSS {name}', lambda n=name, u=url: fetch_feed(n, u)))
+            discovered.extend(health.guard(f'RSS {name}', lambda n=name, u=url: fetch_feed(n, u), allow_empty=True))
         for label, fetch in (
             ('Web event calendars', fetch_web_events),
             ('Galway Advertiser', fetch_advertiser),

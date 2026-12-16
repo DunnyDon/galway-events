@@ -11,8 +11,8 @@ class RunHealth:
         self._sleep = sleep
         self.problems = []
 
-    def guard(self, name, fetch):
-        """Run `fetch()`, retrying on error. Returns its items, or [] after recording why it failed or came back empty."""
+    def guard(self, name, fetch, allow_empty=False):
+        """Run `fetch()`, retrying on error. Returns its items, or [] after recording why it failed or came back empty (unless `allow_empty`, for searches that are legitimately quiet some days)."""
         for attempt in range(self.retries + 1):
             try:
                 items = fetch()
@@ -23,7 +23,7 @@ class RunHealth:
                     return []
                 self._sleep(self.delay)
                 continue
-            if not items:
+            if not items and not allow_empty:
                 # shortcut: an empty answer is flagged but not retried; retry it too if flaky sources keep returning [] transiently
                 self.flag(f'{name} returned 0 items')
             return items
