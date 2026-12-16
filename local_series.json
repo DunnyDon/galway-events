@@ -21,6 +21,42 @@
       "category": "Storytelling",
       "description": "Rab Fulton's weekly Celtic Tales storytelling show in the candlelit upper room of The Crane Bar, with a traditional music session afterwards. Weekly shows run March to December.",
       "url": "https://www.eventbrite.ie/o/celtic-tales-26767243225"
+    },
+    {
+      "title": "Late traditional music session at Tig Cóilí",
+      "weekday": 4,
+      "time": "21:30",
+      "venue": "Tig Cóilí, Mainguard Street, Galway",
+      "category": "Music",
+      "description": "Friday night traditional Irish music session in the Latin Quarter, with local and visiting musicians. Times are from the pub's own website (Mon-Fri 6pm and 9:30pm, Sat 6pm and 10pm, Sun 2:30pm, 6pm and 9pm); check before you go.",
+      "url": "https://www.tigchoiligalway.com/"
+    },
+    {
+      "title": "Saturday night trad session at Tig Cóilí",
+      "weekday": 5,
+      "time": "22:00",
+      "venue": "Tig Cóilí, Mainguard Street, Galway",
+      "category": "Music",
+      "description": "Late Saturday traditional Irish music session in the Latin Quarter. Times are from the pub's own website (Mon-Fri 6pm and 9:30pm, Sat 6pm and 10pm, Sun 2:30pm, 6pm and 9pm); check before you go.",
+      "url": "https://www.tigchoiligalway.com/"
+    },
+    {
+      "title": "Sunday afternoon trad session at Tig Cóilí",
+      "weekday": 6,
+      "time": "14:30",
+      "venue": "Tig Cóilí, Mainguard Street, Galway",
+      "category": "Music",
+      "description": "Relaxed Sunday afternoon traditional music session in the Latin Quarter. Times are from the pub's own website (Mon-Fri 6pm and 9:30pm, Sat 6pm and 10pm, Sun 2:30pm, 6pm and 9pm); check before you go.",
+      "url": "https://www.tigchoiligalway.com/"
+    },
+    {
+      "title": "Sunday night trad session at Tig Cóilí",
+      "weekday": 6,
+      "time": "21:00",
+      "venue": "Tig Cóilí, Mainguard Street, Galway",
+      "category": "Music",
+      "description": "Sunday evening traditional Irish music session in the Latin Quarter. Times are from the pub's own website (Mon-Fri 6pm and 9:30pm, Sat 6pm and 10pm, Sun 2:30pm, 6pm and 9pm); check before you go.",
+      "url": "https://www.tigchoiligalway.com/"
     }
   ]
 }
