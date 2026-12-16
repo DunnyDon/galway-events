@@ -28,6 +28,10 @@ def category_for(text):
 
 def fetch_feed(name, url):
     feed = feedparser.parse(url)
+    # feedparser turns a throttled or broken response into an empty feed; raise so the caller's retry and health report see it.
+    status = getattr(feed, 'status', 200)
+    if status >= 400 or (getattr(feed, 'bozo', False) and not feed.entries):
+        raise RuntimeError(f'Feed {name} unreadable (HTTP {status})')
     now = datetime.now(timezone.utc).isoformat()
     results = []
     for entry in feed.entries:
